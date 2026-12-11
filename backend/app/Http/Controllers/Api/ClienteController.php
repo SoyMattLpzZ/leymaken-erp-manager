@@ -17,9 +17,15 @@ class ClienteController extends Controller
 
     public function store(Request $request)
     {
+        if ($request->has('slug')) {
+            $request->merge([
+                'slug' => strtolower(trim((string) $request->input('slug'))),
+            ]);
+        }
+
         $data = $request->validate([
             'nombre'   => 'required|string|max:255',
-            'slug'     => 'required|string|max:100|unique:clientes,slug',
+            'slug'     => ['required', 'string', 'max:100', 'regex:/^[a-z0-9]+(?:-[a-z0-9]+)*$/', 'unique:clientes,slug'],
             'email'    => 'nullable|email|max:255',
             'plan'     => 'required|in:starter,pro,enterprise',
             'suite_id' => 'nullable|exists:suites,id',
@@ -28,8 +34,10 @@ class ClienteController extends Controller
         $data['status']  = 'config';
         $data['db_name'] = 'erp_' . $data['slug'];
 
+        $cliente = Cliente::create($data);
+
         return response()->json(
-            Cliente::with('suite')->create($data),
+            $cliente->load('suite'),
             201
         );
     }

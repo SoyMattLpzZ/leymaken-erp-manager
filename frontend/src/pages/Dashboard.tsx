@@ -41,11 +41,13 @@ const STATUS_BADGE: Record<ClienteStatus, string> = {
 export default function Dashboard() {
   const [stats, setStats]     = useState<DashboardStats | null>(null)
   const [loading, setLoading] = useState(true)
+  const [error, setError]     = useState<string | null>(null)
   const navigate              = useNavigate()
 
   useEffect(() => {
     api.get('/dashboard')
       .then((r) => setStats(r.data))
+      .catch(() => setError('No se pudo cargar el dashboard.'))
       .finally(() => setLoading(false))
   }, [])
 
@@ -55,11 +57,11 @@ export default function Dashboard() {
     </div>
   )
 
-  const total      = stats?.total_clientes ?? 0
-  const activos    = stats?.clientes_activos ?? 0
-  const trial      = stats?.clientes_trial ?? 0
+  const total       = stats?.total_clientes ?? 0
+  const activos     = stats?.clientes_activos ?? 0
+  const trial       = stats?.clientes_trial ?? 0
   const totalSuites = (stats?.by_suite ?? []).length
-  const apiEnabled  = stats?.recientes?.filter((c) => c.api_enabled).length ?? 0
+  const apiEnabled  = stats?.clientes_api_enabled ?? stats?.recientes?.filter((c) => c.api_enabled).length ?? 0
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
@@ -74,8 +76,14 @@ export default function Dashboard() {
         </p>
       </div>
 
+      {error && (
+        <div style={{ background: 'rgba(255,69,58,0.08)', border: '1px solid rgba(255,69,58,0.2)', borderRadius: 10, padding: '10px 14px', fontSize: 12, color: '#ff453a' }}>
+          {error}
+        </div>
+      )}
+
       {/* KPI strip */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 10 }}>
+      <div className="kpi-grid">
         <KpiCard
           accent="#34d399"
           icon={<Users size={15} strokeWidth={1.75} color="#34d399" />}
@@ -107,7 +115,7 @@ export default function Dashboard() {
       </div>
 
       {/* Main grid */}
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1.6fr', gap: 10 }}>
+      <div className="dashboard-grid">
 
         {/* Left col */}
         <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
@@ -186,45 +194,47 @@ export default function Dashboard() {
               Sin clientes registrados
             </div>
           ) : (
-            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12 }}>
-              <thead>
-                <tr>
-                  <th className="table-header">Empresa</th>
-                  <th className="table-header">Suite</th>
-                  <th className="table-header">Plan</th>
-                  <th className="table-header">Estado</th>
-                </tr>
-              </thead>
-              <tbody>
-                {(stats?.recientes ?? []).map((c) => (
-                  <tr
-                    key={c.id}
-                    className="table-row"
-                    onClick={() => navigate(`/clientes/${c.id}`)}
-                    style={{ cursor: 'pointer' }}
-                  >
-                    <td style={{ padding: '10px 20px' }}>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 9 }}>
-                        <Avatar name={c.nombre} />
-                        <div>
-                          <div style={{ fontSize: 12, fontWeight: 500, color: 'var(--text-1)' }}>{c.nombre}</div>
-                          <div style={{ fontSize: 10, color: 'var(--text-3)', fontFamily: 'monospace', marginTop: 1 }}>{c.slug}</div>
-                        </div>
-                      </div>
-                    </td>
-                    <td style={{ padding: '10px 20px', color: 'var(--text-2)', fontSize: 11 }}>
-                      {c.suite?.nombre ?? <span style={{ color: 'var(--text-3)' }}>—</span>}
-                    </td>
-                    <td style={{ padding: '10px 20px', color: 'var(--text-2)', textTransform: 'capitalize', fontSize: 11 }}>
-                      {c.plan}
-                    </td>
-                    <td style={{ padding: '10px 20px' }}>
-                      <span className={`badge ${STATUS_BADGE[c.status]}`} style={{ fontSize: 10 }}>{c.status}</span>
-                    </td>
+            <div className="table-scroll">
+              <table style={{ width: '100%', minWidth: 460, borderCollapse: 'collapse', fontSize: 12 }}>
+                <thead>
+                  <tr>
+                    <th className="table-header">Empresa</th>
+                    <th className="table-header">Suite</th>
+                    <th className="table-header">Plan</th>
+                    <th className="table-header">Estado</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody>
+                  {(stats?.recientes ?? []).map((c) => (
+                    <tr
+                      key={c.id}
+                      className="table-row"
+                      onClick={() => navigate(`/clientes/${c.id}`)}
+                      style={{ cursor: 'pointer' }}
+                    >
+                      <td style={{ padding: '10px 20px' }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 9 }}>
+                          <Avatar name={c.nombre} />
+                          <div>
+                            <div style={{ fontSize: 12, fontWeight: 500, color: 'var(--text-1)' }}>{c.nombre}</div>
+                            <div style={{ fontSize: 10, color: 'var(--text-3)', fontFamily: 'monospace', marginTop: 1 }}>{c.slug}</div>
+                          </div>
+                        </div>
+                      </td>
+                      <td style={{ padding: '10px 20px', color: 'var(--text-2)', fontSize: 11 }}>
+                        {c.suite?.nombre ?? <span style={{ color: 'var(--text-3)' }}>—</span>}
+                      </td>
+                      <td style={{ padding: '10px 20px', color: 'var(--text-2)', textTransform: 'capitalize', fontSize: 11 }}>
+                        {c.plan}
+                      </td>
+                      <td style={{ padding: '10px 20px' }}>
+                        <span className={`badge ${STATUS_BADGE[c.status]}`} style={{ fontSize: 10 }}>{c.status}</span>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           )}
         </div>
 

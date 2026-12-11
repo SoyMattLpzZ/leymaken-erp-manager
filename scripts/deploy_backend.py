@@ -20,9 +20,11 @@ BACKEND_ROOT = os.path.normpath(os.path.join(SCRIPT_DIR, '..', 'backend'))
 
 # ── Edit this list before running ─────────────────────────────────────────────
 FILES = [
-    # local path (relative to backend/)  →  container path (relative to /var/www/html/)
-    # ('app/Http/Controllers/Api/ClienteController.php', 'app/Http/Controllers/Api/ClienteController.php'),
-    # ('routes/api.php', 'routes/api.php'),
+    ('routes/api.php', 'routes/api.php'),
+    ('app/Http/Controllers/Api/AuthController.php', 'app/Http/Controllers/Api/AuthController.php'),
+    ('app/Http/Controllers/Api/ClienteController.php', 'app/Http/Controllers/Api/ClienteController.php'),
+    ('app/Http/Controllers/Api/ApiKeyController.php', 'app/Http/Controllers/Api/ApiKeyController.php'),
+    ('app/Http/Controllers/Api/DashboardController.php', 'app/Http/Controllers/Api/DashboardController.php'),
 ]
 # ─────────────────────────────────────────────────────────────────────────────
 

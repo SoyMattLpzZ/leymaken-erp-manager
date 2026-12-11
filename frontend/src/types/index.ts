@@ -50,6 +50,7 @@ export interface DashboardStats {
   total_clientes: number
   clientes_activos: number
   clientes_trial: number
+  clientes_api_enabled?: number
   by_suite: { suite: string; count: number; color: string }[]
   by_plan: { plan: string; count: number }[]
   recientes: Cliente[]

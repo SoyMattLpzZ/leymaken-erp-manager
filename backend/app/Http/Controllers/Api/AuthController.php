@@ -25,7 +25,7 @@ class AuthController extends Controller
             ]);
         }
 
-        $token = $user->createToken('erp-manager')->plainTextToken;
+        $token = $user->createToken('erp-manager', ['*'], now()->addDays(7))->plainTextToken;
 
         return response()->json([
             'token' => $token,

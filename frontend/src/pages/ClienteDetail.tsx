@@ -1,28 +1,38 @@
 import { useState, useEffect } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
-import { ArrowLeft, Database, Key, Copy, RefreshCw, Eye, EyeOff, Loader2, Plus, Trash2, AlertCircle } from 'lucide-react'
+import { ArrowLeft, Database, Key, Copy, RefreshCw, Eye, EyeOff, Loader2, Plus, Trash2, AlertCircle, Pencil } from 'lucide-react'
 import api from '@/api/client'
-import type { Cliente, ApiKey } from '@/types'
+import type { Cliente, ApiKey, ClienteStatus, ClientePlan, Suite } from '@/types'
 
 type Tab = 'general' | 'database' | 'modulos' | 'actividad'
 
+const STATUS_BADGE: Record<ClienteStatus, string> = {
+  activo:     'badge-green',
+  trial:      'badge-amber',
+  config:     'badge-blue',
+  suspendido: 'badge-red',
+}
+
 export default function ClienteDetail() {
-  const { id }              = useParams<{ id: string }>()
-  const navigate            = useNavigate()
-  const [tab, setTab]       = useState<Tab>('general')
+  const { id }                      = useParams<{ id: string }>()
+  const navigate                    = useNavigate()
+  const [tab, setTab]               = useState<Tab>('general')
   const [cliente, setCliente]       = useState<Cliente | null>(null)
+  const [suites, setSuites]         = useState<Suite[]>([])
   const [apiKeys, setApiKeys]       = useState<ApiKey[]>([])
   const [loading, setLoading]       = useState(true)
   const [notFound, setNotFound]     = useState(false)
+  const [actionError, setActionError] = useState<string | null>(null)
   const [toggling, setToggling]     = useState(false)
   const [generating, setGenerating] = useState(false)
+  const [deleting, setDeleting]     = useState(false)
   const [newKey, setNewKey]         = useState<string | null>(null)
   const [showKey, setShowKey]       = useState(false)
 
   useEffect(() => {
     if (!id || !/^\d+$/.test(id)) { setNotFound(true); setLoading(false); return }
-    Promise.all([api.get(`/clientes/${id}`), api.get(`/clientes/${id}/api-keys`)])
-      .then(([c, k]) => { setCliente(c.data); setApiKeys(k.data) })
+    Promise.all([api.get(`/clientes/${id}`), api.get(`/clientes/${id}/api-keys`), api.get('/suites')])
+      .then(([c, k, s]) => { setCliente(c.data); setApiKeys(k.data); setSuites(s.data) })
       .catch(() => setNotFound(true))
       .finally(() => setLoading(false))
   }, [id])
@@ -30,25 +40,50 @@ export default function ClienteDetail() {
   const toggleApi = async () => {
     if (!cliente) return
     setToggling(true)
+    setActionError(null)
     try {
       const { data } = await api.patch(`/clientes/${id}`, { api_enabled: !cliente.api_enabled })
       setCliente(data)
+    } catch {
+      setActionError('No se pudo actualizar el estado de la API.')
     } finally { setToggling(false) }
   }
 
   const generateKey = async () => {
     setGenerating(true)
+    setActionError(null)
     try {
       const { data } = await api.post(`/clientes/${id}/api-keys`, { name: 'Default', scopes: ['catalog', 'orders', 'clients'] })
       setApiKeys((prev) => [data.api_key, ...prev])
       setNewKey(data.plain_key)
       setShowKey(true)
+    } catch {
+      setActionError('No se pudo generar la API key.')
     } finally { setGenerating(false) }
   }
 
   const revokeKey = async (keyId: number) => {
-    await api.delete(`/clientes/${id}/api-keys/${keyId}`)
-    setApiKeys((prev) => prev.filter((k) => k.id !== keyId))
+    setActionError(null)
+    try {
+      await api.delete(`/clientes/${id}/api-keys/${keyId}`)
+      setApiKeys((prev) => prev.filter((k) => k.id !== keyId))
+    } catch {
+      setActionError('No se pudo revocar la API key.')
+    }
+  }
+
+  const deleteCliente = async () => {
+    if (!cliente) return
+    if (!window.confirm(`¿Eliminar "${cliente.nombre}"? Esta acción no se puede deshacer.`)) return
+    setDeleting(true)
+    setActionError(null)
+    try {
+      await api.delete(`/clientes/${id}`)
+      navigate('/clientes')
+    } catch {
+      setActionError('No se pudo eliminar la empresa.')
+      setDeleting(false)
+    }
   }
 
   if (loading) return (
@@ -102,34 +137,50 @@ export default function ClienteDetail() {
               {cliente.slug}.leymaken.com · {cliente.suite?.nombre ?? 'Sin suite'}
             </div>
           </div>
-          <span className={`badge ${cliente.status === 'activo' ? 'badge-green' : 'badge-amber'}`} style={{ marginLeft: 'auto' }}>
+          <span className={`badge ${STATUS_BADGE[cliente.status] ?? 'badge-gray'}`} style={{ marginLeft: 'auto' }}>
             {cliente.status}
           </span>
         </div>
       </div>
 
+      {actionError && (
+        <div style={{ background: 'rgba(255,69,58,0.08)', border: '1px solid rgba(255,69,58,0.2)', borderRadius: 10, padding: '10px 14px', fontSize: 12, color: '#ff453a' }}>
+          {actionError}
+        </div>
+      )}
+
       {/* Tabs */}
-      <div style={{ display: 'flex', gap: 1, borderBottom: '1px solid var(--border)', paddingBottom: 0 }}>
-        {TABS.map((t) => (
-          <button
-            key={t.id}
-            onClick={() => setTab(t.id)}
-            style={{
-              padding: '8px 16px',
-              background: 'transparent', border: 'none', cursor: 'pointer',
-              fontSize: 13, fontWeight: tab === t.id ? 600 : 400,
-              color: tab === t.id ? 'var(--text-1)' : 'var(--text-3)',
-              borderBottom: `2px solid ${tab === t.id ? 'var(--accent)' : 'transparent'}`,
-              marginBottom: -1,
-            }}
-          >
-            {t.label}
-          </button>
-        ))}
+      <div className="table-scroll" style={{ borderBottom: '1px solid var(--border)' }}>
+        <div style={{ display: 'flex', gap: 1, paddingBottom: 0, minWidth: 'max-content' }}>
+          {TABS.map((t) => (
+            <button
+              key={t.id}
+              onClick={() => setTab(t.id)}
+              style={{
+                padding: '8px 16px',
+                background: 'transparent', border: 'none', cursor: 'pointer',
+                fontSize: 13, fontWeight: tab === t.id ? 600 : 400,
+                color: tab === t.id ? 'var(--text-1)' : 'var(--text-3)',
+                borderBottom: `2px solid ${tab === t.id ? 'var(--accent)' : 'transparent'}`,
+                marginBottom: -1,
+              }}
+            >
+              {t.label}
+            </button>
+          ))}
+        </div>
       </div>
 
       {/* Tab content */}
-      {tab === 'general' && <TabGeneral cliente={cliente} />}
+      {tab === 'general' && (
+        <TabGeneral
+          cliente={cliente}
+          suites={suites}
+          deleting={deleting}
+          onUpdated={setCliente}
+          onDelete={deleteCliente}
+        />
+      )}
       {tab === 'database' && (
         <TabDatabase
           cliente={cliente}
@@ -151,7 +202,108 @@ export default function ClienteDetail() {
   )
 }
 
-function TabGeneral({ cliente }: { cliente: Cliente }) {
+function TabGeneral({ cliente, suites, deleting, onUpdated, onDelete }: {
+  cliente: Cliente
+  suites: Suite[]
+  deleting: boolean
+  onUpdated: (c: Cliente) => void
+  onDelete: () => void
+}) {
+  const [editing, setEditing] = useState(false)
+  const [saving, setSaving]   = useState(false)
+  const [error, setError]     = useState<string | null>(null)
+  const [form, setForm] = useState({
+    nombre:   cliente.nombre,
+    email:    cliente.email ?? '',
+    plan:     cliente.plan as ClientePlan,
+    status:   cliente.status as ClienteStatus,
+    suite_id: cliente.suite_id ? String(cliente.suite_id) : '',
+  })
+
+  const startEdit = () => {
+    setForm({
+      nombre:   cliente.nombre,
+      email:    cliente.email ?? '',
+      plan:     cliente.plan,
+      status:   cliente.status,
+      suite_id: cliente.suite_id ? String(cliente.suite_id) : '',
+    })
+    setError(null)
+    setEditing(true)
+  }
+
+  const handleSave = async (e: React.FormEvent) => {
+    e.preventDefault()
+    setSaving(true)
+    setError(null)
+    try {
+      const { data } = await api.patch(`/clientes/${cliente.id}`, {
+        nombre:   form.nombre,
+        email:    form.email || null,
+        plan:     form.plan,
+        status:   form.status,
+        suite_id: form.suite_id !== '' ? Number(form.suite_id) : null,
+      })
+      onUpdated(data)
+      setEditing(false)
+    } catch (err: unknown) {
+      const msg = (err as { response?: { data?: { message?: string } } })?.response?.data?.message
+      setError(msg ?? 'No se pudieron guardar los cambios.')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  if (editing) {
+    return (
+      <form onSubmit={handleSave} className="card" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+        <div className="two-col-grid">
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
+            <label htmlFor="ed-nombre" style={{ fontSize: 10, fontWeight: 600, letterSpacing: 0.4, textTransform: 'uppercase', color: 'var(--text-2)' }}>Nombre</label>
+            <input id="ed-nombre" className="input" value={form.nombre} onChange={(e) => setForm((f) => ({ ...f, nombre: e.target.value }))} required />
+          </div>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
+            <label htmlFor="ed-email" style={{ fontSize: 10, fontWeight: 600, letterSpacing: 0.4, textTransform: 'uppercase', color: 'var(--text-2)' }}>Email</label>
+            <input id="ed-email" type="email" className="input" value={form.email} onChange={(e) => setForm((f) => ({ ...f, email: e.target.value }))} />
+          </div>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
+            <label htmlFor="ed-suite" style={{ fontSize: 10, fontWeight: 600, letterSpacing: 0.4, textTransform: 'uppercase', color: 'var(--text-2)' }}>Suite</label>
+            <select id="ed-suite" className="input" value={form.suite_id} onChange={(e) => setForm((f) => ({ ...f, suite_id: e.target.value }))}>
+              <option value="">Sin asignar</option>
+              {suites.map((s) => <option key={s.id} value={s.id}>{s.nombre}</option>)}
+            </select>
+          </div>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
+            <label htmlFor="ed-plan" style={{ fontSize: 10, fontWeight: 600, letterSpacing: 0.4, textTransform: 'uppercase', color: 'var(--text-2)' }}>Plan</label>
+            <select id="ed-plan" className="input" value={form.plan} onChange={(e) => setForm((f) => ({ ...f, plan: e.target.value as ClientePlan }))}>
+              <option value="starter">Starter</option>
+              <option value="pro">Pro</option>
+              <option value="enterprise">Enterprise</option>
+            </select>
+          </div>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
+            <label htmlFor="ed-status" style={{ fontSize: 10, fontWeight: 600, letterSpacing: 0.4, textTransform: 'uppercase', color: 'var(--text-2)' }}>Estado</label>
+            <select id="ed-status" className="input" value={form.status} onChange={(e) => setForm((f) => ({ ...f, status: e.target.value as ClienteStatus }))}>
+              <option value="activo">Activo</option>
+              <option value="trial">Trial</option>
+              <option value="config">Config</option>
+              <option value="suspendido">Suspendido</option>
+            </select>
+          </div>
+        </div>
+        {error && (
+          <div style={{ background: 'rgba(255,69,58,0.08)', border: '1px solid rgba(255,69,58,0.2)', borderRadius: 9, padding: '9px 12px', fontSize: 12, color: '#ff453a' }}>
+            {error}
+          </div>
+        )}
+        <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
+          <button type="button" className="btn-ghost" onClick={() => setEditing(false)}>Cancelar</button>
+          <button type="submit" className="btn-primary" disabled={saving}>{saving ? 'Guardando...' : 'Guardar cambios'}</button>
+        </div>
+      </form>
+    )
+  }
+
   const fields = [
     { label: 'Nombre', value: cliente.nombre },
     { label: 'Slug', value: cliente.slug },
@@ -162,15 +314,31 @@ function TabGeneral({ cliente }: { cliente: Cliente }) {
     { label: 'Creado', value: new Date(cliente.created_at).toLocaleDateString('es-DO') },
   ]
   return (
-    <div className="card" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '14px 32px' }}>
-      {fields.map(({ label, value }) => (
-        <div key={label}>
-          <div style={{ fontSize: 10, fontWeight: 600, letterSpacing: 0.4, textTransform: 'uppercase', color: 'var(--text-muted)', marginBottom: 4 }}>
-            {label}
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+      <div className="card two-col-grid">
+        {fields.map(({ label, value }) => (
+          <div key={label}>
+            <div style={{ fontSize: 10, fontWeight: 600, letterSpacing: 0.4, textTransform: 'uppercase', color: 'var(--text-muted)', marginBottom: 4 }}>
+              {label}
+            </div>
+            <div style={{ fontSize: 13, color: 'var(--text-1)', fontWeight: 500 }}>{value}</div>
           </div>
-          <div style={{ fontSize: 13, color: 'var(--text-1)', fontWeight: 500 }}>{value}</div>
-        </div>
-      ))}
+        ))}
+      </div>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+        <button type="button" className="btn-secondary" onClick={startEdit}>
+          <Pencil size={12} strokeWidth={1.75} /> Editar empresa
+        </button>
+        <button
+          type="button"
+          className="btn-ghost"
+          onClick={onDelete}
+          disabled={deleting}
+          style={{ color: '#ef4444', borderColor: 'rgba(239,68,68,0.25)' }}
+        >
+          <Trash2 size={12} strokeWidth={1.75} /> {deleting ? 'Eliminando...' : 'Eliminar empresa'}
+        </button>
+      </div>
     </div>
   )
 }
@@ -251,10 +419,10 @@ function TabDatabase({ cliente, apiKeys, newKey, showKey, toggling, generating, 
                   <code style={{ flex: 1, fontSize: 11, color: 'var(--text-1)', fontFamily: 'monospace', wordBreak: 'break-all' }}>
                     {showKey ? newKey : '•'.repeat(40)}
                   </code>
-                  <button onClick={onToggleShow} style={{ background: 'transparent', border: 'none', cursor: 'pointer', color: 'var(--text-3)' }}>
+                  <button type="button" aria-label={showKey ? 'Ocultar key' : 'Mostrar key'} onClick={onToggleShow} style={{ background: 'transparent', border: 'none', cursor: 'pointer', color: 'var(--text-3)' }}>
                     {showKey ? <EyeOff size={13} /> : <Eye size={13} />}
                   </button>
-                  <button onClick={() => navigator.clipboard.writeText(newKey)} style={{ background: 'transparent', border: 'none', cursor: 'pointer', color: 'var(--text-3)' }}>
+                  <button type="button" aria-label="Copiar key" onClick={() => navigator.clipboard.writeText(newKey)} style={{ background: 'transparent', border: 'none', cursor: 'pointer', color: 'var(--text-3)' }}>
                     <Copy size={13} />
                   </button>
                 </div>
@@ -274,7 +442,7 @@ function TabDatabase({ cliente, apiKeys, newKey, showKey, toggling, generating, 
                 <span className={`badge ${k.is_active ? 'badge-green' : 'badge-gray'}`} style={{ fontSize: 10 }}>
                   {k.is_active ? 'activa' : 'revocada'}
                 </span>
-                <button onClick={() => onRevokeKey(k.id)} style={{ background: 'transparent', border: 'none', cursor: 'pointer', color: 'var(--text-3)' }}>
+                <button type="button" aria-label="Revocar API key" onClick={() => onRevokeKey(k.id)} style={{ background: 'transparent', border: 'none', cursor: 'pointer', color: 'var(--text-3)' }}>
                   <Trash2 size={13} strokeWidth={1.75} />
                 </button>
               </div>

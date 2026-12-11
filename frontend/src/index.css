@@ -8,9 +8,9 @@
   --border:     rgba(255, 255, 255, 0.065);
   --border-2:   rgba(255, 255, 255, 0.1);
   --text-1:     #f5f5f7;
-  --text-2:     #8e8e93;
-  --text-3:     #48484a;
-  --text-muted: #3a3a3c;
+  --text-2:     #a1a1aa;
+  --text-3:     #8e8e98;
+  --text-muted: #7c7c85;
   --accent:     #059669;
   --accent-dim: rgba(5, 150, 105, 0.12);
   --radius:     14px;
@@ -27,9 +27,9 @@ html.light {
   --border:     rgba(0, 0, 0, 0.09);
   --border-2:   rgba(0, 0, 0, 0.14);
   --text-1:     #1d1d1f;
-  --text-2:     #6e6e73;
-  --text-3:     #8e8e93;
-  --text-muted: #aeaeb2;
+  --text-2:     #52525b;
+  --text-3:     #63636b;
+  --text-muted: #71717a;
   --accent-dim: rgba(5, 150, 105, 0.1);
   --row-hover:  rgba(0, 0, 0, 0.025);
   --shadow-modal: 0 24px 48px rgba(0, 0, 0, 0.18);
@@ -179,4 +179,85 @@ html.light .card {
 
 @keyframes spin {
   to { transform: rotate(360deg); }
+}
+
+/* ── Responsive Layout Helpers ───────────────────────────────────────────── */
+.app-container {
+  max-width: 1200px;
+  width: 100%;
+  margin-left: auto;
+  margin-right: auto;
+  padding-left: 24px;
+  padding-right: 24px;
+}
+
+.table-scroll {
+  width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 10px;
+}
+
+.dashboard-grid {
+  display: grid;
+  grid-template-columns: 1fr 1.6fr;
+  gap: 10px;
+}
+
+.two-col-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px 24px;
+}
+
+.header-desktop-nav {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.header-mobile-toggle {
+  display: none;
+}
+
+@media (max-width: 900px) {
+  .dashboard-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 768px) {
+  .app-container {
+    padding-left: 16px;
+    padding-right: 16px;
+  }
+  .kpi-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+  .header-desktop-nav {
+    display: none;
+  }
+  .header-mobile-toggle {
+    display: flex;
+  }
+}
+
+@media (max-width: 600px) {
+  .two-col-grid {
+    grid-template-columns: 1fr;
+  }
+  .header-cta-text {
+    display: none;
+  }
+}
+
+@media (max-width: 420px) {
+  .kpi-grid {
+    grid-template-columns: 1fr;
+  }
 }

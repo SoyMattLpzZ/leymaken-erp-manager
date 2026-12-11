@@ -29,13 +29,11 @@ def connect():
     client = paramiko.SSHClient()
     client.set_missing_host_key_policy(paramiko.AutoAddPolicy())
     client.connect(HOST, username=USER, key_filename=KEY, timeout=20)
-    print(f"✓ SSH connected to {HOST}")
+    print(f"[OK] SSH connected to {HOST}")
     return client
 
 # ─────────────────────────────────────────────────────────
-print("\n╔══════════════════════════════════════════════╗")
-print("║  ERP Manager — Production Deploy             ║")
-print("╚══════════════════════════════════════════════╝\n")
+print("\n=== ERP Manager - Production Deploy ===")
 
 ssh = connect()
 
@@ -45,8 +43,8 @@ out, _ = ssh_run(ssh, "docker network ls --format '{{.Name}}' | sort")
 networks = out.splitlines()
 print(f"  Networks: {', '.join(networks)}")
 
-out, _ = ssh_run(ssh, "docker ps --format '{{.Names}}' | grep -i mysql")
-mysql_container = out.strip().split('\n')[0] if out else 'leymaken_mysql'
+out, _ = ssh_run(ssh, "docker ps --format '{{.Names}}' | grep '^leymaken_mysql$'", check=False)
+mysql_container = out.strip() if out.strip() else 'leymaken_mysql'
 print(f"  MySQL container: {mysql_container}")
 
 # ── 2. Cloudflare DNS ─────────────────────────────────────
@@ -65,15 +63,15 @@ if cf_token:
         out2, _ = ssh_run(ssh, f"curl -s 'https://api.cloudflare.com/client/v4/zones/{zone_id}/dns_records?type=A&name={DOMAIN}' -H 'Authorization: Bearer {cf_token}'", check=False)
         existing = json.loads(out2)
         if existing.get('result'):
-            print(f"  DNS record already exists — skipping")
+            print(f"  DNS record already exists - skipping")
         else:
             payload = json.dumps({"type":"A","name":"erp-manager","content":VPS_IP,"ttl":1,"proxied":True})
             out3, _ = ssh_run(ssh, f"curl -s -X POST 'https://api.cloudflare.com/client/v4/zones/{zone_id}/dns_records' -H 'Authorization: Bearer {cf_token}' -H 'Content-Type: application/json' --data '{payload}'", check=False)
             result = json.loads(out3)
             if result.get('success'):
-                print(f"  ✓ DNS A record created: {DOMAIN} → {VPS_IP}")
+                print(f"  [OK] DNS A record created: {DOMAIN} -> {VPS_IP}")
             else:
-                print(f"  ✗ DNS failed: {result.get('errors')}")
+                print(f"  [FAIL] DNS failed: {result.get('errors')}")
     except Exception as e:
         print(f"  Could not parse CF response: {e}")
 else:
@@ -99,21 +97,22 @@ cmds = [
 ]
 for cmd in cmds:
     ssh_run(ssh, f"{mysql_prefix} -e \"{cmd}\" 2>&1", check=False)
-print(f"  ✓ Database leymaken_erp_manager ready (user: erp_manager / {db_pass})")
+print(f"  [OK] Database leymaken_erp_manager ready (user: erp_manager / {db_pass})")
 
 # ── 4. Clone repo ─────────────────────────────────────────
 print("\n[4/6] Cloning repo...")
-ssh_run(ssh, f"rm -rf {DEPLOY_DIR} && git clone {REPO_URL} {DEPLOY_DIR}", check=False)
-
-out, _ = ssh_run(ssh, f"ls {DEPLOY_DIR}/docker-compose.yml 2>/dev/null || echo NOT_FOUND", check=False)
-if 'NOT_FOUND' in out:
-    out2, _ = ssh_run(ssh, "docker exec $(docker ps --filter name=hub_api -q --latest) sh -c \"grep GITHUB_TOKEN /var/www/html/.env | head -1\" 2>/dev/null", check=False)
+out, err = ssh_run(ssh, f"rm -rf {DEPLOY_DIR} && git clone {REPO_URL} {DEPLOY_DIR} 2>&1 && echo CLONE_OK", check=False)
+if 'CLONE_OK' not in out and 'CLONE_OK' not in err:
+    # Repo may be private — try with hub API GITHUB_TOKEN
+    out2, _ = ssh_run(ssh, "docker exec $(docker ps --filter name=hub_api -q --latest) sh -c \"grep ^GITHUB_TOKEN /var/www/html/.env | head -1\" 2>/dev/null", check=False)
     gh_token = out2.replace('GITHUB_TOKEN=','').strip()
     if gh_token:
-        ssh_run(ssh, f"rm -rf {DEPLOY_DIR} && git clone https://{gh_token}@github.com/MattLpzZ/leymaken-erp-manager.git {DEPLOY_DIR}", check=False)
+        out3, err3 = ssh_run(ssh, f"rm -rf {DEPLOY_DIR} && git clone https://{gh_token}@github.com/MattLpzZ/leymaken-erp-manager.git {DEPLOY_DIR} 2>&1 && echo CLONE_OK", check=False)
+        if 'CLONE_OK' not in out3 and 'CLONE_OK' not in err3:
+            print(f"  [FAIL] Clone failed: {err3[:200]}"); sys.exit(1)
     else:
-        print("  ✗ Clone failed — set up GitHub SSH on VPS or run manually"); sys.exit(1)
-print("  ✓ Repo cloned")
+        print(f"  [FAIL] Clone failed and no GITHUB_TOKEN found: {err[:200]}"); sys.exit(1)
+print("  [OK] Repo cloned")
 
 # ── 5. Build y levantar ───────────────────────────────────
 print("\n[5/6] Building and starting containers (3-5 min)...")
@@ -161,7 +160,7 @@ print(f"  Frontend HTTP status: {out}")
 tinker_cmd = rf"""\App\Models\User::create(['name'=>'Matt','email'=>'matt@leymaken.com','password'=>bcrypt('{ADM_PASS}')]);"""
 out, err = ssh_run(ssh, f'docker exec erp_manager_backend php artisan tinker --execute="{tinker_cmd}" 2>&1', check=False)
 if 'created' in (out+err).lower() or 'User' in (out+err):
-    print("  ✓ Admin user created")
+    print("  [OK] Admin user created")
 else:
     print(f"  Admin: {out or err}")
 
@@ -185,11 +184,9 @@ print(f"  Nginx: {out}")
 ssh.close()
 
 print(f"""
-╔══════════════════════════════════════════════════════════╗
-║  DEPLOY COMPLETE                                         ║
-╠══════════════════════════════════════════════════════════╣
-║  URL:      https://{DOMAIN}
-║  Login:    matt@leymaken.com / {ADM_PASS}
-║  APP_KEY:  {APP_KEY}
-╚══════════════════════════════════════════════════════════╝
+=== DEPLOY COMPLETE ===
+  URL:      https://{DOMAIN}
+  Login:    matt@leymaken.com / {ADM_PASS}
+  APP_KEY:  {APP_KEY}
+======================
 """)

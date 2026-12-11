@@ -24,7 +24,7 @@ export default function ClienteModal({ open, onClose, onCreated }: Props) {
   })
 
   useEffect(() => {
-    api.get('/suites').then((r) => setSuites(r.data))
+    api.get('/suites').then((r) => setSuites(r.data)).catch(() => {})
   }, [])
 
   useEffect(() => {
@@ -85,15 +85,20 @@ export default function ClienteModal({ open, onClose, onCreated }: Props) {
       />
 
       {/* Panel */}
-      <div style={{
-        position: 'relative', zIndex: 1,
-        background: 'var(--surface)',
-        border: '1px solid var(--border-2)',
-        borderRadius: 18,
-        width: '100%', maxWidth: 480,
-        boxShadow: '0 32px 64px rgba(0,0,0,0.5)',
-        animation: 'modalIn 0.18s ease',
-      }}>
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="cliente-modal-title"
+        style={{
+          position: 'relative', zIndex: 1,
+          background: 'var(--surface)',
+          border: '1px solid var(--border-2)',
+          borderRadius: 18,
+          width: '100%', maxWidth: 480,
+          boxShadow: '0 32px 64px rgba(0,0,0,0.5)',
+          animation: 'modalIn 0.18s ease',
+        }}
+      >
 
         {/* Header */}
         <div style={{
@@ -101,7 +106,7 @@ export default function ClienteModal({ open, onClose, onCreated }: Props) {
           padding: '18px 22px 0',
         }}>
           <div>
-            <div style={{ fontSize: 16, fontWeight: 700, color: 'var(--text-1)', letterSpacing: '-0.4px' }}>
+            <div id="cliente-modal-title" style={{ fontSize: 16, fontWeight: 700, color: 'var(--text-1)', letterSpacing: '-0.4px' }}>
               Nueva empresa
             </div>
             <div style={{ fontSize: 11, color: 'var(--text-3)', marginTop: 2 }}>
@@ -109,8 +114,10 @@ export default function ClienteModal({ open, onClose, onCreated }: Props) {
             </div>
           </div>
           <button
+            type="button"
+            aria-label="Cerrar"
             onClick={onClose}
-            style={{ background: 'var(--surface-2)', border: '1px solid var(--border)', borderRadius: 8, padding: 6, cursor: 'pointer', display: 'flex', color: 'var(--text-3)' }}
+            style={{ background: 'var(--surface-2)', border: '1px solid var(--border)', borderRadius: 8, padding: 6, cursor: 'pointer', display: 'flex', color: 'var(--text-2)' }}
           >
             <X size={14} strokeWidth={2} />
           </button>
@@ -119,8 +126,9 @@ export default function ClienteModal({ open, onClose, onCreated }: Props) {
         {/* Form */}
         <form onSubmit={handleSubmit} style={{ padding: '18px 22px 22px', display: 'flex', flexDirection: 'column', gap: 14 }}>
 
-          <FormField label="Nombre de la empresa" required>
+          <FormField id="cm-nombre" label="Nombre de la empresa" required>
             <input
+              id="cm-nombre"
               ref={firstRef}
               className="input"
               value={form.nombre}
@@ -130,8 +138,9 @@ export default function ClienteModal({ open, onClose, onCreated }: Props) {
             />
           </FormField>
 
-          <FormField label="Slug / subdominio" hint={`${form.slug || 'slug'}.leymaken.com`} required>
+          <FormField id="cm-slug" label="Slug / subdominio" hint={`${form.slug || 'slug'}.leymaken.com`} required>
             <input
+              id="cm-slug"
               className="input"
               value={form.slug}
               onChange={(e) => setForm((f) => ({ ...f, slug: slugify(e.target.value) }))}
@@ -142,8 +151,9 @@ export default function ClienteModal({ open, onClose, onCreated }: Props) {
             />
           </FormField>
 
-          <FormField label="Email de contacto">
+          <FormField id="cm-email" label="Email de contacto">
             <input
+              id="cm-email"
               className="input"
               type="email"
               value={form.email}
@@ -152,9 +162,10 @@ export default function ClienteModal({ open, onClose, onCreated }: Props) {
             />
           </FormField>
 
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
-            <FormField label="Suite ERP">
+          <div className="two-col-grid" style={{ gap: 10 }}>
+            <FormField id="cm-suite" label="Suite ERP">
               <select
+                id="cm-suite"
                 className="input"
                 value={form.suite_id}
                 onChange={(e) => setForm((f) => ({ ...f, suite_id: e.target.value }))}
@@ -166,8 +177,9 @@ export default function ClienteModal({ open, onClose, onCreated }: Props) {
               </select>
             </FormField>
 
-            <FormField label="Plan">
+            <FormField id="cm-plan" label="Plan">
               <select
+                id="cm-plan"
                 className="input"
                 value={form.plan}
                 onChange={(e) => setForm((f) => ({ ...f, plan: e.target.value as typeof form.plan }))}
@@ -204,12 +216,12 @@ export default function ClienteModal({ open, onClose, onCreated }: Props) {
   )
 }
 
-function FormField({ label, required, hint, children }: {
-  label: string; required?: boolean; hint?: string; children: React.ReactNode
+function FormField({ id, label, required, hint, children }: {
+  id: string; label: string; required?: boolean; hint?: string; children: React.ReactNode
 }) {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
-      <label style={{ fontSize: 11, fontWeight: 600, letterSpacing: 0.3, textTransform: 'uppercase', color: 'var(--text-2)' }}>
+      <label htmlFor={id} style={{ fontSize: 11, fontWeight: 600, letterSpacing: 0.3, textTransform: 'uppercase', color: 'var(--text-2)' }}>
         {label}{required && <span style={{ color: 'var(--accent)', marginLeft: 3 }}>*</span>}
       </label>
       {children}

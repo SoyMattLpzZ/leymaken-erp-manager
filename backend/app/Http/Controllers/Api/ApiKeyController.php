@@ -22,9 +22,10 @@ class ApiKeyController extends Controller
     {
         $cliente = Cliente::findOrFail($id);
 
-        $request->validate([
-            'name'   => 'required|string|max:100',
-            'scopes' => 'required|array',
+        $data = $request->validate([
+            'name'     => 'sometimes|string|max:100',
+            'scopes'   => 'sometimes|array',
+            'scopes.*' => 'string|max:50',
         ]);
 
         $plainKey = 'lk_live_' . Str::random(32);
@@ -32,10 +33,10 @@ class ApiKeyController extends Controller
 
         $apiKey = ApiKey::create([
             'cliente_id' => $cliente->id,
-            'name'       => $request->name,
+            'name'       => $data['name'] ?? 'Default',
             'key_hash'   => hash('sha256', $plainKey),
             'key_prefix' => $prefix,
-            'scopes'     => $request->scopes,
+            'scopes'     => $data['scopes'] ?? ['catalog', 'orders', 'clients'],
             'is_active'  => true,
         ]);
 
