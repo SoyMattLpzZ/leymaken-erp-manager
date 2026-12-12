@@ -9,7 +9,7 @@ const NAV = [
   { to: '/dashboard', label: 'Dashboard', icon: Monitor },
   { to: '/clientes',  label: 'Clientes',  icon: Users },
   { to: '/suites',    label: 'Centro',    icon: LayoutGrid },
-  { to: '/tickets',   label: 'Tickets',   icon: LifeBuoy },
+  { to: '/tickets',   label: 'Soporte',   icon: LifeBuoy },
 ]
 
 interface Notif {

@@ -122,7 +122,7 @@ export default function Tickets() {
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 12 }}>
         <div>
           <h1 style={{ fontSize: 21, fontWeight: 700, color: 'var(--text-1)', margin: 0, letterSpacing: '-0.5px' }}>
-            Tickets de Soporte
+            Soporte
           </h1>
           <p style={{ fontSize: 12, color: 'var(--text-3)', margin: '4px 0 0' }}>
             Seguimiento y resolución de incidencias reportadas desde las suites ERP
@@ -133,7 +133,7 @@ export default function Tickets() {
             <RefreshCw size={12} /> Actualizar
           </button>
           <button className="btn-primary" onClick={() => setNewOpen(true)} style={{ gap: 6, fontSize: 12 }}>
-            <Plus size={13} /> Nuevo ticket
+            <Plus size={13} /> Nuevo caso
           </button>
         </div>
       </div>
