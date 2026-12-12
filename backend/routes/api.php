@@ -7,6 +7,7 @@ use App\Http\Controllers\Api\ClienteController;
 use App\Http\Controllers\Api\SuiteController;
 use App\Http\Controllers\Api\ModuleController;
 use App\Http\Controllers\Api\ApiKeyController;
+use App\Http\Controllers\Api\SupportTicketController;
 
 // ── Auth ──────────────────────────────────────────────────────────────────────
 Route::post('/auth/login',  [AuthController::class, 'login'])->middleware('throttle:10,1');
@@ -43,4 +44,10 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('/clientes/{id}/api-keys',           [ApiKeyController::class, 'index']);
     Route::post('/clientes/{id}/api-keys',          [ApiKeyController::class, 'store']);
     Route::delete('/clientes/{id}/api-keys/{keyId}', [ApiKeyController::class, 'destroy']);
+
+    // Support Tickets
+    Route::get('/tickets',            [SupportTicketController::class, 'index']);
+    Route::post('/tickets',           [SupportTicketController::class, 'store']);
+    Route::patch('/tickets/{id}',     [SupportTicketController::class, 'update']);
+    Route::delete('/tickets/{id}',    [SupportTicketController::class, 'destroy']);
 });

@@ -1,5 +1,5 @@
 ﻿import { Outlet, NavLink, useNavigate, useLocation } from 'react-router-dom'
-import { LayoutGrid, Users, Monitor, Bell, Sun, Moon, Plus, Layers, LogOut, Menu, X } from 'lucide-react'
+import { LayoutGrid, Users, Monitor, Bell, Sun, Moon, Plus, Layers, LogOut, Menu, X, LifeBuoy } from 'lucide-react'
 import { useRef, useState, useEffect } from 'react'
 import { useAuthStore } from '@/stores/authStore'
 import { useUIStore } from '@/stores/uiStore'
@@ -9,6 +9,7 @@ const NAV = [
   { to: '/dashboard', label: 'Dashboard', icon: Monitor },
   { to: '/clientes',  label: 'Clientes',  icon: Users },
   { to: '/suites',    label: 'Centro',    icon: LayoutGrid },
+  { to: '/tickets',   label: 'Tickets',   icon: LifeBuoy },
 ]
 
 interface Notif {
