@@ -7,6 +7,33 @@ export type SuiteSlug =
   | 'gerencia'
   | 'booking'
 
+export interface ModuleItem {
+  id: number
+  slug: string
+  nombre: string
+  origin_suite_slug: string | null
+  categoria: string
+  descripcion: string | null
+  requires: string[] | null
+  is_addon: boolean
+  is_active: boolean
+  suites?: { id: number; slug: string; nombre: string }[]
+}
+
+export interface ClienteModuleItem extends ModuleItem {
+  in_suite: boolean
+  enabled: boolean
+  is_cross_suite: boolean
+}
+
+export interface ClienteModulesResponse {
+  cliente_id: number
+  suite_slug: string | null
+  suite_nombre: string | null
+  active_slugs: string[]
+  modules: ClienteModuleItem[]
+}
+
 export interface Suite {
   id: number
   nombre: string
@@ -15,6 +42,8 @@ export interface Suite {
   badge_class: string  // e.g. 'badge-green'
   descripcion: string
   clientes_count: number
+  modules?: Pick<ModuleItem, 'id' | 'slug' | 'nombre' | 'origin_suite_slug' | 'categoria' | 'is_addon'>[]
+  demo?: Cliente | null
 }
 
 export type ClienteStatus = 'activo' | 'trial' | 'suspendido' | 'config'
@@ -31,6 +60,12 @@ export interface Cliente {
   suite_id: number | null
   db_name: string | null
   api_enabled: boolean
+  is_demo?: boolean
+  demo_expires_at?: string | null
+  demo_email?: string | null
+  demo_password?: string | null
+  admin_email?: string | null
+  admin_temp_password?: string | null
   created_at: string
 }
 

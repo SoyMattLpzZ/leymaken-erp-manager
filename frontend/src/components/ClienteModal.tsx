@@ -1,7 +1,8 @@
 import { useState, useEffect, useRef } from 'react'
-import { X, Loader2 } from 'lucide-react'
+import { X, Loader2, Copy, CheckCircle, ExternalLink, ShieldCheck } from 'lucide-react'
 import api from '@/api/client'
 import type { Suite, Cliente } from '@/types'
+import { getPortalUrl } from '@/utils/portal'
 
 interface Props {
   open: boolean
@@ -10,10 +11,12 @@ interface Props {
 }
 
 export default function ClienteModal({ open, onClose, onCreated }: Props) {
-  const [suites, setSuites]   = useState<Suite[]>([])
-  const [saving, setSaving]   = useState(false)
-  const [error, setError]     = useState<string | null>(null)
-  const firstRef              = useRef<HTMLInputElement>(null)
+  const [suites, setSuites]     = useState<Suite[]>([])
+  const [saving, setSaving]     = useState(false)
+  const [error, setError]       = useState<string | null>(null)
+  const [created, setCreated]   = useState<Cliente | null>(null)
+  const [copied, setCopied]     = useState(false)
+  const firstRef                = useRef<HTMLInputElement>(null)
 
   const [form, setForm] = useState({
     nombre:   '',
@@ -31,6 +34,8 @@ export default function ClienteModal({ open, onClose, onCreated }: Props) {
     if (open) {
       setForm({ nombre: '', slug: '', email: '', plan: 'starter', suite_id: '' })
       setError(null)
+      setCreated(null)
+      setCopied(false)
       setTimeout(() => firstRef.current?.focus(), 60)
     }
   }, [open])
@@ -60,14 +65,18 @@ export default function ClienteModal({ open, onClose, onCreated }: Props) {
         plan:     form.plan,
         suite_id: form.suite_id !== '' ? Number(form.suite_id) : null,
       })
-      onCreated?.(data)
-      onClose()
+      setCreated(data)
     } catch (err: unknown) {
       const msg = (err as { response?: { data?: { message?: string } } })?.response?.data?.message
       setError(msg ?? 'Error al crear la empresa')
     } finally {
       setSaving(false)
     }
+  }
+
+  const finishAndClose = () => {
+    if (created) onCreated?.(created)
+    onClose()
   }
 
   if (!open) return null
@@ -80,7 +89,7 @@ export default function ClienteModal({ open, onClose, onCreated }: Props) {
     }}>
       {/* Backdrop */}
       <div
-        onClick={onClose}
+        onClick={finishAndClose}
         style={{ position: 'absolute', inset: 0, background: 'rgba(0,0,0,0.65)', backdropFilter: 'blur(6px)' }}
       />
 
@@ -107,23 +116,75 @@ export default function ClienteModal({ open, onClose, onCreated }: Props) {
         }}>
           <div>
             <div id="cliente-modal-title" style={{ fontSize: 16, fontWeight: 700, color: 'var(--text-1)', letterSpacing: '-0.4px' }}>
-              Nueva empresa
+              {created ? 'Empresa creada' : 'Nueva empresa'}
             </div>
             <div style={{ fontSize: 11, color: 'var(--text-3)', marginTop: 2 }}>
-              Registrar en el ERP Manager
+              {created ? 'Admin temporal provisionado para el primer acceso' : 'Registrar en el ERP Manager'}
             </div>
           </div>
           <button
             type="button"
             aria-label="Cerrar"
-            onClick={onClose}
+            onClick={finishAndClose}
             style={{ background: 'var(--surface-2)', border: '1px solid var(--border)', borderRadius: 8, padding: 6, cursor: 'pointer', display: 'flex', color: 'var(--text-2)' }}
           >
             <X size={14} strokeWidth={2} />
           </button>
         </div>
 
-        {/* Form */}
+        {created ? (
+          <div style={{ padding: '18px 22px 22px', display: 'flex', flexDirection: 'column', gap: 14 }}>
+            <div style={{
+              padding: 14, borderRadius: 12,
+              background: 'rgba(5,150,105,0.1)',
+              border: '1px solid rgba(5,150,105,0.3)',
+              display: 'flex', flexDirection: 'column', gap: 8,
+            }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 7, fontSize: 12, fontWeight: 600, color: '#34d399' }}>
+                <ShieldCheck size={15} /> Acceso Admin Temporal — {created.nombre}
+              </div>
+              <div style={{ fontSize: 12, fontFamily: 'monospace', color: 'var(--text-2)', display: 'flex', flexDirection: 'column', gap: 4 }}>
+                <div>Portal: <span style={{ color: 'var(--text-1)' }}>{getPortalUrl(created.slug, created.suite?.slug)}</span></div>
+                <div>Email: <span style={{ color: 'var(--text-1)' }}>{created.admin_email ?? '—'}</span></div>
+                <div>Clave: <span style={{ color: 'var(--text-1)' }}>{created.admin_temp_password ?? '—'}</span></div>
+              </div>
+              <div style={{ fontSize: 11, color: 'var(--text-3)' }}>
+                El cliente puede entrar con este admin temporal y luego crear sus propios usuarios y roles dentro de la suite.
+              </div>
+            </div>
+
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, justifyContent: 'space-between', alignItems: 'center' }}>
+              <div style={{ display: 'flex', gap: 8 }}>
+                <button
+                  type="button"
+                  className="btn-secondary"
+                  onClick={() => {
+                    const url = getPortalUrl(created.slug, created.suite?.slug)
+                    const txt = `Acceso ERP — ${created.nombre}\nPortal: ${url}\nUsuario admin: ${created.admin_email}\nClave temporal: ${created.admin_temp_password}`
+                    navigator.clipboard.writeText(txt)
+                    setCopied(true)
+                    setTimeout(() => setCopied(false), 2000)
+                  }}
+                >
+                  {copied ? <><CheckCircle size={12} style={{ color: '#22c55e' }} /> Copiado</> : <><Copy size={12} /> Copiar acceso</>}
+                </button>
+                <a
+                  href={getPortalUrl(created.slug, created.suite?.slug)}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="btn-ghost"
+                  style={{ color: 'var(--accent)', borderColor: 'rgba(5,150,105,0.35)' }}
+                >
+                  <ExternalLink size={12} /> Abrir portal
+                </a>
+              </div>
+              <button type="button" className="btn-primary" onClick={finishAndClose}>
+                Listo
+              </button>
+            </div>
+          </div>
+        ) : (
+        /* Form */
         <form onSubmit={handleSubmit} style={{ padding: '18px 22px 22px', display: 'flex', flexDirection: 'column', gap: 14 }}>
 
           <FormField id="cm-nombre" label="Nombre de la empresa" required>
@@ -199,7 +260,7 @@ export default function ClienteModal({ open, onClose, onCreated }: Props) {
 
           {/* Actions */}
           <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end', paddingTop: 4 }}>
-            <button type="button" className="btn-ghost" onClick={onClose} style={{ padding: '8px 16px' }}>
+            <button type="button" className="btn-ghost" onClick={finishAndClose} style={{ padding: '8px 16px' }}>
               Cancelar
             </button>
             <button type="submit" className="btn-primary" disabled={saving}>
@@ -211,6 +272,7 @@ export default function ClienteModal({ open, onClose, onCreated }: Props) {
           </div>
 
         </form>
+        )}
       </div>
     </div>
   )

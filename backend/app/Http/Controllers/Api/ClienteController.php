@@ -4,6 +4,8 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\Cliente;
+use App\Models\Module;
+use App\Services\TenantProvisioner;
 use Illuminate\Http\Request;
 
 class ClienteController extends Controller
@@ -31,13 +33,16 @@ class ClienteController extends Controller
             'suite_id' => 'nullable|exists:suites,id',
         ]);
 
-        $data['status']  = 'config';
+        $data['status']  = 'trial';
         $data['db_name'] = 'erp_' . $data['slug'];
 
         $cliente = Cliente::create($data);
+        $cliente->load('suite');
+
+        app(TenantProvisioner::class)->provisionTempAdmin($cliente);
 
         return response()->json(
-            $cliente->load('suite'),
+            $cliente->fresh()->load('suite'),
             201
         );
     }
@@ -63,13 +68,137 @@ class ClienteController extends Controller
         ]);
 
         $cliente->update($data);
+        $cliente->load('suite');
 
-        return response()->json($cliente->load('suite'));
+        app(TenantProvisioner::class)->syncCompany($cliente);
+
+        return response()->json($cliente);
     }
 
     public function destroy(int $id)
     {
         Cliente::findOrFail($id)->delete();
         return response()->json(null, 204);
+    }
+
+    public function resetAdmin(Request $request, int $id)
+    {
+        $cliente = Cliente::with('suite')->findOrFail($id);
+
+        $data = $request->validate([
+            'email' => 'sometimes|nullable|email|max:150',
+        ]);
+
+        app(TenantProvisioner::class)->provisionTempAdmin(
+            $cliente,
+            $data['email'] ?? null
+        );
+
+        return response()->json($cliente->fresh()->load('suite'));
+    }
+
+    public function modules(int $id)
+    {
+        $cliente = Cliente::with(['suite.modules:id,slug', 'moduleOverrides:id,slug'])->findOrFail($id);
+        $allModules = Module::where('is_active', true)
+            ->orderBy('origin_suite_slug')
+            ->orderBy('nombre')
+            ->get();
+
+        $suiteModuleIds = $cliente->suite
+            ? $cliente->suite->modules->pluck('id')->all()
+            : [];
+
+        $overrides = $cliente->moduleOverrides->keyBy('id');
+
+        $items = $allModules->map(function (Module $m) use ($suiteModuleIds, $overrides) {
+            $inSuite  = in_array($m->id, $suiteModuleIds, true);
+            $override = $overrides->get($m->id);
+            $enabled  = $override ? (bool) $override->pivot->enabled : $inSuite;
+
+            return [
+                'id'                => $m->id,
+                'slug'              => $m->slug,
+                'nombre'            => $m->nombre,
+                'origin_suite_slug' => $m->origin_suite_slug,
+                'categoria'         => $m->categoria,
+                'descripcion'       => $m->descripcion,
+                'requires'          => $m->requires ?? [],
+                'is_addon'          => (bool) $m->is_addon,
+                'in_suite'          => $inSuite,
+                'enabled'           => $enabled,
+                'is_cross_suite'    => !$inSuite && $enabled,
+            ];
+        })->values();
+
+        return response()->json([
+            'cliente_id'   => $cliente->id,
+            'suite_slug'   => $cliente->suite?->slug,
+            'suite_nombre' => $cliente->suite?->nombre,
+            'active_slugs' => $items->where('enabled', true)->pluck('slug')->values(),
+            'modules'      => $items,
+        ]);
+    }
+
+    public function syncModules(Request $request, int $id)
+    {
+        $cliente = Cliente::with('suite.modules:id,slug')->findOrFail($id);
+
+        $data = $request->validate([
+            'enabled_module_ids'   => 'required|array',
+            'enabled_module_ids.*' => 'integer|exists:modules,id',
+        ]);
+
+        $allModules = Module::where('is_active', true)->get();
+        $byId   = $allModules->keyBy('id');
+        $bySlug = $allModules->keyBy('slug');
+
+        // Expand dependencies automatically
+        $enabledSet = [];
+        $queue = array_map('intval', $data['enabled_module_ids']);
+        while (!empty($queue)) {
+            $mid = array_shift($queue);
+            if (isset($enabledSet[$mid]) || !$byId->has($mid)) {
+                continue;
+            }
+            $enabledSet[$mid] = true;
+            $requires = $byId->get($mid)->requires ?? [];
+            foreach ($requires as $reqSlug) {
+                $reqMod = $bySlug->get($reqSlug);
+                if ($reqMod && !isset($enabledSet[$reqMod->id])) {
+                    $queue[] = $reqMod->id;
+                }
+            }
+        }
+
+        $suiteModuleIds = $cliente->suite
+            ? $cliente->suite->modules->pluck('id')->all()
+            : [];
+
+        $syncPayload = [];
+        foreach ($allModules as $m) {
+            $inSuite = in_array($m->id, $suiteModuleIds, true);
+            $enabled = isset($enabledSet[$m->id]);
+
+            // Persist only overrides relative to the suite default
+            if ($enabled !== $inSuite) {
+                $syncPayload[$m->id] = [
+                    'enabled'  => $enabled,
+                    'is_addon' => !$inSuite && $enabled,
+                ];
+            }
+        }
+
+        $cliente->moduleOverrides()->sync($syncPayload);
+
+        $activeSlugs = $allModules
+            ->filter(fn($m) => isset($enabledSet[$m->id]))
+            ->pluck('slug')
+            ->values()
+            ->all();
+
+        app(TenantProvisioner::class)->syncCompany($cliente, $activeSlugs);
+
+        return $this->modules($id);
     }
 }

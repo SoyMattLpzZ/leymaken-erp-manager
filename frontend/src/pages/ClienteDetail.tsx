@@ -1,8 +1,9 @@
 import { useState, useEffect } from 'react'
-import { useParams, useNavigate } from 'react-router-dom'
-import { ArrowLeft, Database, Key, Copy, RefreshCw, Eye, EyeOff, Loader2, Plus, Trash2, AlertCircle, Pencil } from 'lucide-react'
+import { useParams, useNavigate, useSearchParams } from 'react-router-dom'
+import { ArrowLeft, Database, Key, Copy, RefreshCw, Eye, EyeOff, Loader2, Plus, Trash2, AlertCircle, Pencil, ShieldCheck, CheckCircle, ExternalLink } from 'lucide-react'
 import api from '@/api/client'
-import type { Cliente, ApiKey, ClienteStatus, ClientePlan, Suite } from '@/types'
+import type { Cliente, ApiKey, ClienteStatus, ClientePlan, Suite, ClienteModuleItem } from '@/types'
+import { getPortalHost, getPortalUrl } from '@/utils/portal'
 
 type Tab = 'general' | 'database' | 'modulos' | 'actividad'
 
@@ -15,7 +16,9 @@ const STATUS_BADGE: Record<ClienteStatus, string> = {
 
 export default function ClienteDetail() {
   const { id }                      = useParams<{ id: string }>()
+  const [searchParams]              = useSearchParams()
   const navigate                    = useNavigate()
+  const initialEdit                 = searchParams.get('edit') === '1'
   const [tab, setTab]               = useState<Tab>('general')
   const [cliente, setCliente]       = useState<Cliente | null>(null)
   const [suites, setSuites]         = useState<Suite[]>([])
@@ -134,7 +137,7 @@ export default function ClienteDetail() {
               {cliente.nombre}
             </h1>
             <div style={{ fontSize: 12, color: 'var(--text-3)', marginTop: 3 }}>
-              {cliente.slug}.leymaken.com · {cliente.suite?.nombre ?? 'Sin suite'}
+              {getPortalHost(cliente.slug, cliente.suite?.slug)} · {cliente.suite?.nombre ?? 'Sin suite'}
             </div>
           </div>
           <span className={`badge ${STATUS_BADGE[cliente.status] ?? 'badge-gray'}`} style={{ marginLeft: 'auto' }}>
@@ -177,6 +180,7 @@ export default function ClienteDetail() {
           cliente={cliente}
           suites={suites}
           deleting={deleting}
+          initialEditing={initialEdit}
           onUpdated={setCliente}
           onDelete={deleteCliente}
         />
@@ -195,23 +199,39 @@ export default function ClienteDetail() {
           onToggleShow={() => setShowKey(!showKey)}
         />
       )}
-      {tab === 'modulos' && <TabModulos suite={cliente.suite?.slug} />}
+      {tab === 'modulos' && <TabModulos clienteId={cliente.id} suiteNombre={cliente.suite?.nombre} />}
       {tab === 'actividad' && <TabActividad clienteId={parseInt(id!)} />}
 
     </div>
   )
 }
 
-function TabGeneral({ cliente, suites, deleting, onUpdated, onDelete }: {
+function TabGeneral({ cliente, suites, deleting, initialEditing = false, onUpdated, onDelete }: {
   cliente: Cliente
   suites: Suite[]
   deleting: boolean
+  initialEditing?: boolean
   onUpdated: (c: Cliente) => void
   onDelete: () => void
 }) {
-  const [editing, setEditing] = useState(false)
-  const [saving, setSaving]   = useState(false)
-  const [error, setError]     = useState<string | null>(null)
+  const [editing, setEditing]     = useState(initialEditing)
+  const [saving, setSaving]       = useState(false)
+  const [resetting, setResetting] = useState(false)
+  const [copied, setCopied]       = useState(false)
+  const [error, setError]         = useState<string | null>(null)
+
+  const handleResetAdmin = async () => {
+    setResetting(true)
+    setError(null)
+    try {
+      const { data } = await api.post(`/clientes/${cliente.id}/reset-admin`)
+      onUpdated(data)
+    } catch {
+      setError('No se pudo generar/resetear el admin temporal.')
+    } finally {
+      setResetting(false)
+    }
+  }
   const [form, setForm] = useState({
     nombre:   cliente.nombre,
     email:    cliente.email ?? '',
@@ -325,6 +345,63 @@ function TabGeneral({ cliente, suites, deleting, onUpdated, onDelete }: {
           </div>
         ))}
       </div>
+
+      {/* Temporary admin onboarding access */}
+      <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 7 }}>
+            <ShieldCheck size={15} style={{ color: '#34d399' }} />
+            <span style={{ fontSize: 13, fontWeight: 600, color: 'var(--text-1)' }}>Acceso Admin Temporal</span>
+          </div>
+          <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+            {cliente.admin_email && cliente.admin_temp_password && (
+              <button
+                type="button"
+                className="btn-ghost"
+                onClick={() => {
+                  const url = getPortalUrl(cliente.slug, cliente.suite?.slug)
+                  navigator.clipboard.writeText(
+                    `Acceso ERP — ${cliente.nombre}\nPortal: ${url}\nUsuario admin: ${cliente.admin_email}\nClave temporal: ${cliente.admin_temp_password}`
+                  )
+                  setCopied(true)
+                  setTimeout(() => setCopied(false), 2000)
+                }}
+              >
+                {copied ? <><CheckCircle size={11} style={{ color: '#22c55e' }} /> Copiado</> : <><Copy size={11} /> Copiar acceso</>}
+              </button>
+            )}
+            <a
+              href={getPortalUrl(cliente.slug, cliente.suite?.slug)}
+              target="_blank"
+              rel="noreferrer"
+              className="btn-ghost"
+              style={{ color: 'var(--accent)', borderColor: 'rgba(5,150,105,0.35)' }}
+            >
+              <ExternalLink size={11} /> Abrir portal
+            </a>
+            <button type="button" className="btn-secondary" onClick={handleResetAdmin} disabled={resetting}>
+              <RefreshCw size={11} style={resetting ? { animation: 'spin 1s linear infinite' } : undefined} />
+              {cliente.admin_email ? 'Resetear clave' : 'Crear admin temporal'}
+            </button>
+          </div>
+        </div>
+        {cliente.admin_email ? (
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px 24px', fontSize: 12, fontFamily: 'monospace', color: 'var(--text-2)' }}>
+            <div>Email: <span style={{ color: 'var(--text-1)' }}>{cliente.admin_email}</span></div>
+            <div>Clave temporal: <span style={{ color: 'var(--text-1)' }}>{cliente.admin_temp_password ?? '—'}</span></div>
+          </div>
+        ) : (
+          <div style={{ fontSize: 12, color: 'var(--text-3)' }}>
+            Aún no tiene admin temporal provisionado en la suite. Pulsa "Crear admin temporal" para generarlo al instante.
+          </div>
+        )}
+      </div>
+
+      {error && (
+        <div style={{ background: 'rgba(255,69,58,0.08)', border: '1px solid rgba(255,69,58,0.2)', borderRadius: 9, padding: '9px 12px', fontSize: 12, color: '#ff453a' }}>
+          {error}
+        </div>
+      )}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
         <button type="button" className="btn-secondary" onClick={startEdit}>
           <Pencil size={12} strokeWidth={1.75} /> Editar empresa
@@ -473,26 +550,162 @@ function TabDatabase({ cliente, apiKeys, newKey, showKey, toggling, generating, 
   )
 }
 
-function TabModulos({ suite }: { suite?: string }) {
-  const modulos: Record<string, string[]> = {
-    commerce:     ['Dashboard', 'Clientes', 'Facturas', 'Cotizaciones', 'Productos', 'Inventario', 'POS', 'Compras', 'Reportes'],
-    ecommerce:    ['Dashboard', 'Clientes', 'Facturas', 'Productos', 'Pedidos web', 'Reportes'],
-    construccion: ['Dashboard', 'Clientes', 'Cotizaciones', 'Facturas', 'Proyectos', 'Actas', 'Reportes'],
-    agrimensura:  ['Dashboard', 'Clientes', 'Proyectos', 'Cotizaciones', 'Facturas', 'Caja', 'Herramientas', 'Reportes'],
-    prestamos:    ['Dashboard', 'Solicitudes', 'Préstamos', 'Clientes', 'Garantías', 'Caja', 'Calculadora', 'Reportes'],
-    gerencia:     ['Dashboard', 'Ventas', 'Cuentas', 'Inventario', 'Compras', 'Alertas', 'Metas', 'Empleados'],
-    booking:      ['Dashboard', 'Reservas', 'Clientes', 'Atracciones', 'Disponibilidad', 'Facturas', 'Ofertas', 'Reportes'],
+const ORIGIN_LABELS: Record<string, string> = {
+  core:         'Core',
+  commerce:     'Commerce',
+  ecommerce:    'eCommerce',
+  construccion: 'Construcción',
+  agrimensura:  'Agrimensura',
+  prestamos:    'Préstamos',
+  gerencia:     'Gerencia',
+  booking:      'Booking',
+  addon:        'Add-ons transversales',
+}
+
+function TabModulos({ clienteId, suiteNombre }: { clienteId: number; suiteNombre?: string }) {
+  const [modules, setModules] = useState<ClienteModuleItem[]>([])
+  const [loading, setLoading] = useState(true)
+  const [saving, setSaving]   = useState(false)
+  const [error, setError]     = useState<string | null>(null)
+
+  useEffect(() => {
+    setLoading(true)
+    setError(null)
+    api.get(`/clientes/${clienteId}/modules`)
+      .then((r) => setModules(r.data.modules ?? []))
+      .catch(() => setError('No se pudieron cargar los módulos de la empresa.'))
+      .finally(() => setLoading(false))
+  }, [clienteId])
+
+  const toggleModule = async (mod: ClienteModuleItem) => {
+    const nextIds = mod.enabled
+      ? modules.filter((m) => m.enabled && m.id !== mod.id).map((m) => m.id)
+      : [...modules.filter((m) => m.enabled).map((m) => m.id), mod.id]
+
+    setSaving(true)
+    setError(null)
+    try {
+      const { data } = await api.patch(`/clientes/${clienteId}/modules`, {
+        enabled_module_ids: nextIds,
+      })
+      setModules(data.modules ?? [])
+    } catch {
+      setError('No se pudo actualizar los módulos.')
+    } finally {
+      setSaving(false)
+    }
   }
-  const list = suite ? (modulos[suite] ?? []) : []
+
+  if (loading) {
+    return (
+      <div className="card" style={{ display: 'flex', justifyContent: 'center', padding: 40 }}>
+        <Loader2 size={18} style={{ animation: 'spin 1s linear infinite', color: 'var(--text-3)' }} />
+      </div>
+    )
+  }
+
+  const baseMods  = modules.filter((m) => m.in_suite)
+  const extraMods = modules.filter((m) => !m.in_suite)
+  const groupedExtra = extraMods.reduce<Record<string, ClienteModuleItem[]>>((acc, m) => {
+    const key = m.origin_suite_slug ?? 'addon'
+    if (!acc[key]) acc[key] = []
+    acc[key].push(m)
+    return acc
+  }, {})
+
   return (
-    <div className="card" style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-      {list.map((m) => (
-        <span key={m} style={{ display: 'inline-flex', alignItems: 'center', gap: 5, padding: '5px 12px', background: 'var(--surface-2)', border: '1px solid var(--border)', borderRadius: 20, fontSize: 12, color: 'var(--text-1)' }}>
-          <div style={{ width: 5, height: 5, borderRadius: '50%', background: 'var(--accent)' }} />
-          {m}
-        </span>
-      ))}
-      {list.length === 0 && <span style={{ color: 'var(--text-3)', fontSize: 13 }}>Sin suite asignada</span>}
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+      {error && (
+        <div style={{ background: 'rgba(255,69,58,0.08)', border: '1px solid rgba(255,69,58,0.2)', borderRadius: 10, padding: '10px 14px', fontSize: 12, color: '#ff453a' }}>
+          {error}
+        </div>
+      )}
+
+      {/* Suite base modules */}
+      <div className="card">
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 }}>
+          <div>
+            <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--text-1)' }}>
+              Incluidos en {suiteNombre ?? 'su suite'}
+            </div>
+            <div style={{ fontSize: 11, color: 'var(--text-3)', marginTop: 2 }}>
+              Activos por defecto en esta suite (puedes desactivar alguno si no lo usa)
+            </div>
+          </div>
+          <span className="badge badge-green">{baseMods.filter((m) => m.enabled).length} / {baseMods.length}</span>
+        </div>
+        {baseMods.length === 0 ? (
+          <div style={{ fontSize: 12, color: 'var(--text-3)' }}>Sin suite asignada</div>
+        ) : (
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+            {baseMods.map((m) => (
+              <button
+                key={m.id}
+                type="button"
+                disabled={saving}
+                onClick={() => toggleModule(m)}
+                style={{
+                  display: 'inline-flex', alignItems: 'center', gap: 6,
+                  padding: '6px 12px', borderRadius: 20, cursor: saving ? 'wait' : 'pointer',
+                  background: m.enabled ? 'rgba(5,150,105,0.14)' : 'var(--surface-2)',
+                  border: `1px solid ${m.enabled ? 'rgba(5,150,105,0.4)' : 'var(--border)'}`,
+                  fontSize: 12, fontWeight: m.enabled ? 600 : 400,
+                  color: m.enabled ? 'var(--text-1)' : 'var(--text-3)',
+                }}
+                title={m.descripcion ?? m.nombre}
+              >
+                <span style={{ width: 6, height: 6, borderRadius: '50%', background: m.enabled ? '#22c55e' : 'var(--text-muted)' }} />
+                {m.nombre}
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
+
+      {/* Cross-suite / Add-on modules */}
+      <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+          <div>
+            <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--text-1)' }}>
+              Módulos adicionales (otras suites y add-ons)
+            </div>
+            <div style={{ fontSize: 11, color: 'var(--text-3)', marginTop: 2 }}>
+              Activa módulos de otras suites para este cliente; las dependencias se habilitan automáticamente
+            </div>
+          </div>
+          <span className="badge badge-violet">{extraMods.filter((m) => m.enabled).length} activos</span>
+        </div>
+
+        {Object.entries(groupedExtra).map(([origin, list]) => (
+          <div key={origin}>
+            <div style={{ fontSize: 10, fontWeight: 600, letterSpacing: 0.5, textTransform: 'uppercase', color: 'var(--text-3)', marginBottom: 8 }}>
+              {ORIGIN_LABELS[origin] ?? origin}
+            </div>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+              {list.map((m) => (
+                <button
+                  key={m.id}
+                  type="button"
+                  disabled={saving}
+                  onClick={() => toggleModule(m)}
+                  style={{
+                    display: 'inline-flex', alignItems: 'center', gap: 6,
+                    padding: '6px 12px', borderRadius: 20, cursor: saving ? 'wait' : 'pointer',
+                    background: m.enabled ? 'rgba(139,92,246,0.16)' : 'var(--surface-2)',
+                    border: `1px solid ${m.enabled ? 'rgba(139,92,246,0.45)' : 'var(--border)'}`,
+                    fontSize: 12, fontWeight: m.enabled ? 600 : 400,
+                    color: m.enabled ? 'var(--text-1)' : 'var(--text-2)',
+                  }}
+                  title={m.descripcion ?? m.nombre}
+                >
+                  <span style={{ width: 6, height: 6, borderRadius: '50%', background: m.enabled ? '#8b5cf6' : 'var(--text-muted)' }} />
+                  {m.nombre}
+                </button>
+              ))}
+            </div>
+          </div>
+        ))}
+      </div>
     </div>
   )
 }

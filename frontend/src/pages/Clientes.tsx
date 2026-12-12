@@ -1,9 +1,10 @@
 import { useState, useEffect, useRef, useCallback } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Search, Loader2 } from 'lucide-react'
+import { Search, Loader2, Pencil, ExternalLink, Pause, Play } from 'lucide-react'
 import api from '@/api/client'
 import type { Cliente, ClienteStatus, Suite } from '@/types'
 import { useUIStore } from '@/stores/uiStore'
+import { getPortalHost, getPortalUrl } from '@/utils/portal'
 
 const SUITE_BADGE: Record<string, string> = {
   commerce:     'badge-green',
@@ -23,8 +24,23 @@ export default function Clientes() {
   const [statusFilter, setStatusFilter] = useState('')
   const [loading, setLoading]         = useState(true)
   const [error, setError]             = useState<string | null>(null)
+  const [togglingId, setTogglingId]   = useState<number | null>(null)
   const navigate                      = useNavigate()
   const clienteModal                  = useUIStore((s) => s.clienteModal)
+
+  const togglePause = async (c: Cliente) => {
+    const nextStatus: ClienteStatus = c.status === 'suspendido' ? 'activo' : 'suspendido'
+    setTogglingId(c.id)
+    setError(null)
+    try {
+      const { data } = await api.patch(`/clientes/${c.id}`, { status: nextStatus })
+      setClientes((prev) => prev.map((item) => (item.id === c.id ? data : item)))
+    } catch {
+      setError(`No se pudo ${nextStatus === 'suspendido' ? 'pausar' : 'activar'} "${c.nombre}".`)
+    } finally {
+      setTogglingId(null)
+    }
+  }
 
   const load = useCallback(() => {
     setError(null)
@@ -165,7 +181,10 @@ export default function Clientes() {
                             {c.nombre.slice(0, 2).toUpperCase()}
                           </div>
                           <div>
-                            <div style={{ fontSize: 13, fontWeight: 500, color: 'var(--text-1)', letterSpacing: '-0.1px' }}>{c.nombre}</div>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                              <span style={{ fontSize: 13, fontWeight: 500, color: 'var(--text-1)', letterSpacing: '-0.1px' }}>{c.nombre}</span>
+                              {c.is_demo && <span className="badge badge-violet" style={{ fontSize: 9, padding: '1px 6px' }}>DEMO</span>}
+                            </div>
                             <div style={{ fontSize: 11, color: 'var(--text-3)', marginTop: 1 }}>{c.email ?? '—'}</div>
                           </div>
                         </div>
@@ -177,7 +196,7 @@ export default function Clientes() {
                         }
                       </td>
                       <td style={{ padding: '11px 20px', color: 'var(--text-2)', fontFamily: 'monospace', fontSize: 12 }}>
-                        {c.slug}.leymaken.com
+                        {getPortalHost(c.slug, c.suite?.slug)}
                       </td>
                       <td style={{ padding: '11px 20px', color: 'var(--text-2)', fontSize: 12, textTransform: 'capitalize' }}>
                         {c.plan}
@@ -192,9 +211,52 @@ export default function Clientes() {
                         <StatusBadge status={c.status} />
                       </td>
                       <td style={{ padding: '11px 20px', textAlign: 'right' }} onClick={(e) => e.stopPropagation()}>
-                        <button className="btn-ghost" onClick={() => navigate(`/clientes/${c.id}`)}>
-                          Ver
-                        </button>
+                        <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6, justifyContent: 'flex-end' }}>
+                          <button
+                            type="button"
+                            className="btn-ghost"
+                            onClick={() => navigate(`/clientes/${c.id}?edit=1`)}
+                            title="Editar empresa"
+                            aria-label={`Editar ${c.nombre}`}
+                          >
+                            <Pencil size={12} strokeWidth={1.75} />
+                            Editar
+                          </button>
+                          <a
+                            href={getPortalUrl(c.slug, c.suite?.slug)}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="btn-ghost"
+                            title={`Abrir portal de ${c.suite?.nombre ?? 'ERP'}`}
+                            aria-label={`Abrir portal de ${c.suite?.nombre ?? 'ERP'} para ${c.nombre}`}
+                            style={{ color: 'var(--accent)', borderColor: 'rgba(5,150,105,0.35)' }}
+                          >
+                            <ExternalLink size={12} strokeWidth={1.75} />
+                            Portal
+                          </a>
+                          <button
+                            type="button"
+                            className="btn-ghost"
+                            disabled={togglingId === c.id}
+                            onClick={() => togglePause(c)}
+                            title={c.status === 'suspendido' ? 'Activar empresa' : 'Pausar empresa'}
+                            aria-label={`${c.status === 'suspendido' ? 'Activar' : 'Pausar'} ${c.nombre}`}
+                            style={
+                              c.status === 'suspendido'
+                                ? { color: '#22c55e', borderColor: 'rgba(34,197,94,0.35)' }
+                                : { color: '#f59e0b', borderColor: 'rgba(245,158,11,0.35)' }
+                            }
+                          >
+                            {togglingId === c.id ? (
+                              <Loader2 size={12} style={{ animation: 'spin 1s linear infinite' }} />
+                            ) : c.status === 'suspendido' ? (
+                              <Play size={12} strokeWidth={1.75} />
+                            ) : (
+                              <Pause size={12} strokeWidth={1.75} />
+                            )}
+                            {c.status === 'suspendido' ? 'Activar' : 'Pausar'}
+                          </button>
+                        </div>
                       </td>
                     </tr>
                   ))}

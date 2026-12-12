@@ -5,6 +5,7 @@ use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\DashboardController;
 use App\Http\Controllers\Api\ClienteController;
 use App\Http\Controllers\Api\SuiteController;
+use App\Http\Controllers\Api\ModuleController;
 use App\Http\Controllers\Api\ApiKeyController;
 
 // ── Auth ──────────────────────────────────────────────────────────────────────
@@ -17,15 +18,26 @@ Route::middleware('auth:sanctum')->group(function () {
 
     Route::get('/dashboard', [DashboardController::class, 'index']);
 
-    // Suites catalog
-    Route::get('/suites', [SuiteController::class, 'index']);
+    // Suites catalog, modules & demos
+    Route::get('/suites',                   [SuiteController::class, 'index']);
+    Route::patch('/suites/{id}/modules',    [SuiteController::class, 'syncModules']);
+    Route::post('/suites/{id}/demo',        [SuiteController::class, 'launchDemo']);
+    Route::patch('/suites/{id}/demo/toggle',[SuiteController::class, 'toggleDemo']);
+
+    // Modules catalog
+    Route::get('/modules',                  [ModuleController::class, 'index']);
+    Route::post('/modules',                 [ModuleController::class, 'store']);
+    Route::patch('/modules/{id}',           [ModuleController::class, 'update']);
 
     // Clientes
-    Route::get('/clientes',          [ClienteController::class, 'index']);
-    Route::post('/clientes',         [ClienteController::class, 'store']);
-    Route::get('/clientes/{id}',     [ClienteController::class, 'show']);
-    Route::patch('/clientes/{id}',   [ClienteController::class, 'update']);
-    Route::delete('/clientes/{id}',  [ClienteController::class, 'destroy']);
+    Route::get('/clientes',                 [ClienteController::class, 'index']);
+    Route::post('/clientes',                [ClienteController::class, 'store']);
+    Route::get('/clientes/{id}',            [ClienteController::class, 'show']);
+    Route::patch('/clientes/{id}',          [ClienteController::class, 'update']);
+    Route::delete('/clientes/{id}',         [ClienteController::class, 'destroy']);
+    Route::get('/clientes/{id}/modules',    [ClienteController::class, 'modules']);
+    Route::patch('/clientes/{id}/modules',  [ClienteController::class, 'syncModules']);
+    Route::post('/clientes/{id}/reset-admin', [ClienteController::class, 'resetAdmin']);
 
     // API Keys per cliente
     Route::get('/clientes/{id}/api-keys',           [ApiKeyController::class, 'index']);
