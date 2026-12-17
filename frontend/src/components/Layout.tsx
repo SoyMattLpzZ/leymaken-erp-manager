@@ -6,10 +6,10 @@ import { useUIStore } from '@/stores/uiStore'
 import ClienteModal from '@/components/ClienteModal'
 
 const NAV = [
-  { to: '/dashboard', label: 'Dashboard', icon: Monitor },
-  { to: '/clientes',  label: 'Clientes',  icon: Users },
-  { to: '/suites',    label: 'Centro',    icon: LayoutGrid },
-  { to: '/tickets',   label: 'Soporte',   icon: LifeBuoy },
+  { to: '/dashboard', label: 'Dashboard',         icon: Monitor },
+  { to: '/clientes',  label: 'Clientes & Suites', icon: Users },
+  { to: '/suites',    label: 'Centro',            icon: LayoutGrid },
+  { to: '/tickets',   label: 'Soporte',           icon: LifeBuoy },
 ]
 
 interface Notif {
@@ -74,7 +74,6 @@ export default function Layout() {
     ? user.name.split(' ').map((n: string) => n[0]).slice(0, 2).join('').toUpperCase()
     : 'M'
 
-  const onClientes = pathname.startsWith('/clientes')
   const onSuites   = pathname.startsWith('/suites')
 
   const isDark = theme === 'dark'
@@ -150,137 +149,153 @@ export default function Layout() {
 
           <div style={{ flex: 1 }} />
 
-          {/* Context CTA */}
-          {onClientes && (
+          {/* Right controls — exact Agent Manager order: Bell -> Theme -> CTA -> Avatar */}
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexShrink: 0 }}>
+
+            {/* 1. Notification bell */}
+            <div ref={bellRef} style={{ position: 'relative', flexShrink: 0 }}>
+              <IconBtn onClick={() => { setBellOpen((o) => !o); setAvatarOpen(false) }} label="Notificaciones">
+                <Bell size={15} strokeWidth={1.8} />
+              </IconBtn>
+              {hasUnread && (
+                <span style={{
+                  position: 'absolute', top: 5, right: 5,
+                  width: 6, height: 6, borderRadius: '50%',
+                  background: '#ef4444',
+                  border: '1.5px solid var(--app-bg)',
+                  pointerEvents: 'none',
+                }} />
+              )}
+
+              {bellOpen && (
+                <div style={{
+                  position: 'absolute', top: 'calc(100% + 8px)', right: 0,
+                  background: 'var(--surface)',
+                  border: '1px solid var(--border-2)',
+                  borderRadius: 14,
+                  width: 'min(320px, calc(100vw - 24px))',
+                  boxShadow: 'var(--shadow-modal)',
+                  overflow: 'hidden',
+                  zIndex: 200,
+                }}>
+                  <div style={{
+                    display: 'flex', alignItems: 'center', justifyContent: 'space-between',
+                    padding: '10px 14px',
+                    borderBottom: '1px solid var(--border)',
+                  }}>
+                    <span style={{ fontSize: 13, fontWeight: 700, color: 'var(--text-1)' }}>Notificaciones</span>
+                    {notifs.length > 0 && (
+                      <button
+                        onClick={clearNotifs}
+                        style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#3b82f6', fontSize: 11.5, fontWeight: 600 }}
+                      >
+                        Limpiar
+                      </button>
+                    )}
+                  </div>
+                  <div style={{ padding: '6px 0' }}>
+                    {notifs.length === 0 ? (
+                      <div style={{ padding: '24px 14px', textAlign: 'center', color: 'var(--text-3)', fontSize: 12.5 }}>
+                        Sin alertas pendientes. Todo operando normal.
+                      </div>
+                    ) : notifs.map((n) => (
+                      <NotifItem
+                        key={n.id}
+                        title={n.title}
+                        desc={n.desc}
+                        time={n.time}
+                        dot={n.dot}
+                        onRemove={() => removeNotif(n.id)}
+                      />
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+
+            {/* 2. Theme toggle */}
+            <IconBtn
+              onClick={toggleTheme}
+              label={isDark ? 'Modo claro' : 'Modo oscuro'}
+              color={isDark ? '#fbbf24' : '#6366f1'}
+            >
+              {isDark ? <Sun size={15} strokeWidth={1.9} /> : <Moon size={15} strokeWidth={1.9} />}
+            </IconBtn>
+
+            {/* 3. Primary CTA */}
+            {onSuites && (
+              <button
+                className="btn-secondary"
+                aria-label="Asignar suite"
+                style={{ padding: '0.42rem 0.8rem', fontSize: '0.8rem', fontWeight: 600, whiteSpace: 'nowrap', flexShrink: 0 }}
+                onClick={() => navigate('/clientes')}
+              >
+                <Layers size={14} strokeWidth={1.9} />
+                <span className="header-cta-text">Asignar suite</span>
+              </button>
+            )}
             <button
-              className="btn-primary"
               onClick={openClienteModal}
               aria-label="Nueva empresa"
-              style={{ marginRight: 8, padding: '6px 11px', fontSize: 12, whiteSpace: 'nowrap', flexShrink: 0 }}
+              style={{
+                display: 'inline-flex', alignItems: 'center', gap: 5,
+                background: isDark ? '#22c55e' : '#1d1d1f',
+                color: '#ffffff',
+                border: 'none',
+                borderRadius: 10,
+                padding: '0.4375rem 0.85rem',
+                fontWeight: 600,
+                fontSize: '0.8rem',
+                cursor: 'pointer',
+                whiteSpace: 'nowrap',
+                flexShrink: 0,
+              }}
             >
-              <Plus size={12} strokeWidth={2.5} />
+              <Plus size={14} strokeWidth={2.3} />
               <span className="header-cta-text">Nueva empresa</span>
             </button>
-          )}
 
-          {onSuites && (
-            <button
-              className="btn-secondary"
-              aria-label="Asignar suite"
-              style={{ marginRight: 8, padding: '6px 11px', fontSize: 12, whiteSpace: 'nowrap', flexShrink: 0 }}
-              onClick={() => navigate('/clientes')}
-            >
-              <Layers size={12} strokeWidth={1.75} />
-              <span className="header-cta-text">Asignar suite</span>
-            </button>
-          )}
+            {/* 4. Avatar dropdown */}
+            <div ref={avatarRef} style={{ position: 'relative', flexShrink: 0 }}>
+              <button
+                onClick={() => { setAvatarOpen((o) => !o); setBellOpen(false) }}
+                aria-label="Menu de cuenta"
+                style={{
+                  width: 34, height: 34, borderRadius: '50%',
+                  background: '#10b981',
+                  display: 'flex', alignItems: 'center', justifyContent: 'center',
+                  border: avatarOpen ? '2px solid #22c55e' : 'none',
+                  cursor: 'pointer',
+                }}
+                title="Cuenta"
+              >
+                <span style={{ fontSize: '0.85rem', fontWeight: 700, color: '#ffffff' }}>{initials}</span>
+              </button>
 
-          {/* Theme toggle */}
-          <IconBtn onClick={toggleTheme} label={theme === 'dark' ? 'Modo claro' : 'Modo oscuro'}>
-            {theme === 'dark' ? <Sun size={14} strokeWidth={1.75} /> : <Moon size={14} strokeWidth={1.75} />}
-          </IconBtn>
-
-          {/* Notification bell */}
-          <div ref={bellRef} style={{ position: 'relative', marginLeft: 4, flexShrink: 0 }}>
-            <IconBtn onClick={() => setBellOpen((o) => !o)} label="Notificaciones">
-              <Bell size={14} strokeWidth={1.75} />
-            </IconBtn>
-            {hasUnread && (
-              <span style={{
-                position: 'absolute', top: 5, right: 5,
-                width: 6, height: 6, borderRadius: '50%',
-                background: '#ff453a',
-                border: '1.5px solid var(--app-bg)',
-                pointerEvents: 'none',
-              }} />
-            )}
-
-            {bellOpen && (
-              <div style={{
-                position: 'absolute', top: 'calc(100% + 8px)', right: 0,
-                background: 'var(--surface)',
-                border: '1px solid var(--border)',
-                borderRadius: 10,
-                width: 'min(300px, calc(100vw - 24px))',
-                boxShadow: '0 8px 24px rgba(0,0,0,0.3)',
-                overflow: 'hidden',
-                zIndex: 200,
-              }}>
+              {avatarOpen && (
                 <div style={{
-                  display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-                  padding: '10px 14px',
-                  borderBottom: '1px solid var(--border)',
+                  position: 'absolute', top: 'calc(100% + 8px)', right: 0,
+                  background: 'var(--surface)',
+                  border: '1px solid var(--border-2)',
+                  borderRadius: 12,
+                  minWidth: 200,
+                  boxShadow: 'var(--shadow-modal)',
+                  overflow: 'hidden',
+                  zIndex: 200,
                 }}>
-                  <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--text-1)' }}>Notificaciones</span>
-                  {notifs.length > 0 && (
-                    <button
-                      onClick={clearNotifs}
-                      style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text-3)', fontSize: 11 }}
-                    >
-                      Limpiar todo
-                    </button>
-                  )}
+                  <div style={{ padding: '10px 14px 8px', borderBottom: '1px solid var(--border)' }}>
+                    <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--text-1)' }}>{user?.name ?? 'Administrador'}</div>
+                    <div style={{ fontSize: 11.5, color: 'var(--text-3)', marginTop: 1 }}>{user?.email ?? 'ERP Manager'}</div>
+                  </div>
+                  <div style={{ padding: '6px' }}>
+                    <DropItem icon={<LogOut size={14} strokeWidth={1.8} />} onClick={handleLogout} danger>
+                      Salir
+                    </DropItem>
+                  </div>
                 </div>
-                <div style={{ padding: '6px 0' }}>
-                  {notifs.length === 0 ? (
-                    <div style={{ padding: '20px 14px', textAlign: 'center', color: 'var(--text-3)', fontSize: 12 }}>
-                      Sin notificaciones
-                    </div>
-                  ) : notifs.map((n) => (
-                    <NotifItem
-                      key={n.id}
-                      title={n.title}
-                      desc={n.desc}
-                      time={n.time}
-                      dot={n.dot}
-                      onRemove={() => removeNotif(n.id)}
-                    />
-                  ))}
-                </div>
-              </div>
-            )}
-          </div>
+              )}
+            </div>
 
-          {/* Avatar dropdown */}
-          <div ref={avatarRef} style={{ position: 'relative', marginLeft: 8, flexShrink: 0 }}>
-            <button
-              onClick={() => setAvatarOpen((o) => !o)}
-              aria-label="Menu de cuenta"
-              style={{
-                width: 28, height: 28, borderRadius: '50%',
-                background: 'linear-gradient(135deg,#059669,#047857)',
-                display: 'flex', alignItems: 'center', justifyContent: 'center',
-                border: 'none', cursor: 'pointer',
-                outline: avatarOpen ? '2px solid #059669' : 'none',
-                outlineOffset: 2,
-              }}
-              title="Cuenta"
-            >
-              <span style={{ fontSize: 11, fontWeight: 700, color: 'white' }}>{initials}</span>
-            </button>
-
-            {avatarOpen && (
-              <div style={{
-                position: 'absolute', top: 'calc(100% + 8px)', right: 0,
-                background: 'var(--surface)',
-                border: '1px solid var(--border)',
-                borderRadius: 10,
-                minWidth: 180,
-                boxShadow: '0 8px 24px rgba(0,0,0,0.3)',
-                overflow: 'hidden',
-                zIndex: 200,
-              }}>
-                <div style={{ padding: '10px 14px 8px', borderBottom: '1px solid var(--border)' }}>
-                  <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--text-1)' }}>{user?.name ?? 'Admin'}</div>
-                  <div style={{ fontSize: 11, color: 'var(--text-3)', marginTop: 1 }}>{user?.email ?? ''}</div>
-                </div>
-                <div style={{ padding: '4px 0' }}>
-                  <DropItem icon={<LogOut size={13} strokeWidth={1.75} />} onClick={handleLogout} danger>
-                    Salir
-                  </DropItem>
-                </div>
-              </div>
-            )}
           </div>
 
         </div>
@@ -336,9 +351,10 @@ export default function Layout() {
   )
 }
 
-function IconBtn({ onClick, label, children }: {
+function IconBtn({ onClick, label, color, children }: {
   onClick?: () => void
   label?: string
+  color?: string
   children: React.ReactNode
 }) {
   return (
@@ -353,16 +369,14 @@ function IconBtn({ onClick, label, children }: {
         background: 'var(--surface-2)',
         border: '1px solid var(--border-2)',
         cursor: 'pointer',
-        color: 'var(--text-2)',
+        color: color ?? 'var(--text-2)',
         transition: 'background 0.15s, color 0.15s, transform 0.12s',
       }}
       onMouseEnter={(e) => {
-        (e.currentTarget as HTMLButtonElement).style.background = 'var(--surface-2)'
-        ;(e.currentTarget as HTMLButtonElement).style.color = 'var(--text-1)'
+        (e.currentTarget as HTMLButtonElement).style.background = 'var(--surface-3)'
       }}
       onMouseLeave={(e) => {
-        (e.currentTarget as HTMLButtonElement).style.background = 'transparent'
-        ;(e.currentTarget as HTMLButtonElement).style.color = 'var(--text-2)'
+        (e.currentTarget as HTMLButtonElement).style.background = 'var(--surface-2)'
       }}
     >
       {children}

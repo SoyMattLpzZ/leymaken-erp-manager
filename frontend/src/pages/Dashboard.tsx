@@ -7,6 +7,7 @@ import {
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, Cell } from 'recharts'
 import api from '@/api/client'
 import { getPortalUrl } from '@/utils/portal'
+import { useUIStore } from '@/stores/uiStore'
 import type { DashboardStats, ClienteStatus } from '@/types'
 
 const SUITE_COLORS: Record<string, string> = {
@@ -62,6 +63,7 @@ export default function Dashboard() {
   const [refreshing, setRefreshing] = useState(false)
   const [error, setError]           = useState<string | null>(null)
   const navigate                    = useNavigate()
+  const openClienteModal            = useUIStore((s) => s.openClienteModal)
 
   const loadStats = useCallback((isRefresh = false) => {
     if (isRefresh) setRefreshing(true)
@@ -136,11 +138,11 @@ export default function Dashboard() {
             <RefreshCw size={14} style={{ animation: refreshing ? 'spin 0.8s linear infinite' : 'none' }} />
             Actualizar
           </button>
-          <button className="btn-secondary" onClick={() => navigate('/centro')}>
+          <button className="btn-secondary" onClick={() => navigate('/suites')}>
             <Layers size={14} />
             Centro de suites
           </button>
-          <button className="btn-primary" onClick={() => navigate('/clientes/nuevo')}>
+          <button className="btn-primary" onClick={openClienteModal}>
             <Plus size={14} strokeWidth={2.2} />
             Nueva empresa
           </button>
@@ -180,7 +182,7 @@ export default function Dashboard() {
           label="Suites del catálogo"
           value={totalSuites}
           sub={`${totalModulos} módulos · ${totalAddons} add-ons web`}
-          onClick={() => navigate('/centro')}
+          onClick={() => navigate('/suites')}
         />
         <KpiCard
           accent="#8b5cf6"
@@ -188,7 +190,7 @@ export default function Dashboard() {
           label="Demos activas"
           value={demosActivas}
           sub={`de ${totalSuites} suites listas para probar`}
-          onClick={() => navigate('/centro')}
+          onClick={() => navigate('/suites')}
         />
         <KpiCard
           accent={support.urgent_open > 0 ? '#ef4444' : openTickets > 0 ? '#f59e0b' : '#10b981'}
@@ -206,7 +208,7 @@ export default function Dashboard() {
               ? `${support.resolved} resueltos · todo al día`
               : `${support.urgent_open} prioritarios · ${support.resolved} resueltos`
           }
-          onClick={() => navigate('/soporte')}
+          onClick={() => navigate('/tickets')}
         />
       </div>
 
@@ -222,7 +224,7 @@ export default function Dashboard() {
                 Estado comercial por vertical y acceso directo a demos
               </div>
             </div>
-            <button className="btn-ghost" onClick={() => navigate('/centro')}>
+            <button className="btn-ghost" onClick={() => navigate('/suites')}>
               Administrar módulos <ArrowRight size={12} />
             </button>
           </div>
@@ -291,7 +293,7 @@ export default function Dashboard() {
                         <span style={{ fontSize: 11, color: 'var(--text-3)' }}>Sin demo</span>
                         <button
                           className="btn-ghost"
-                          onClick={() => navigate('/centro')}
+                          onClick={() => navigate('/suites')}
                           style={{ padding: '4px 8px', fontSize: 11 }}
                         >
                           Lanzar <ArrowRight size={11} />
@@ -515,7 +517,7 @@ export default function Dashboard() {
                   </span>
                 )}
               </div>
-              <button className="btn-ghost" onClick={() => navigate('/soporte')}>
+              <button className="btn-ghost" onClick={() => navigate('/tickets')}>
                 Ir a Soporte <ArrowRight size={12} />
               </button>
             </div>
@@ -553,7 +555,7 @@ export default function Dashboard() {
                   return (
                     <div
                       key={t.id}
-                      onClick={() => navigate('/soporte')}
+                      onClick={() => navigate('/tickets')}
                       style={{
                         background: 'var(--surface-2)',
                         border: '1px solid var(--border)',

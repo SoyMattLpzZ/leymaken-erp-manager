@@ -82,10 +82,10 @@ export default function Clientes() {
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
         <div>
           <h1 style={{ fontSize: 20, fontWeight: 700, color: 'var(--text-1)', margin: 0, letterSpacing: '-0.5px' }}>
-            Clientes
+            Clientes &amp; Suites
           </h1>
           <p style={{ fontSize: 12, color: 'var(--text-3)', margin: '3px 0 0' }}>
-            {clientes.length} empresas registradas
+            {clientes.length} empresas y suites asignadas
           </p>
         </div>
       </div>
