@@ -299,6 +299,12 @@ a { color: inherit; text-decoration: none; }
   gap: 14px 24px;
 }
 
+.suites-mini-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
+}
+
 .header-desktop-nav {
   display: flex;
   align-items: center;
@@ -315,11 +321,13 @@ a { color: inherit; text-decoration: none; }
 
 @media (max-width: 900px) {
   .dashboard-grid { grid-template-columns: 1fr; }
+  .suites-mini-grid { grid-template-columns: repeat(2, 1fr); }
 }
 
 @media (max-width: 768px) {
   .app-container { padding-left: 16px; padding-right: 16px; }
   .kpi-grid { grid-template-columns: repeat(2, 1fr); }
+  .suites-mini-grid { grid-template-columns: 1fr; }
   .header-desktop-nav { display: none; }
   .header-mobile-toggle { display: flex; }
 }

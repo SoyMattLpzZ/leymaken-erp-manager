@@ -81,13 +81,50 @@ export interface ApiKey {
   created_at: string
 }
 
+export interface SuiteOverviewItem {
+  id: number
+  slug: string
+  nombre: string
+  color: string
+  clientes_count: number
+  modules_count: number
+  has_demo: boolean
+  demo_slug: string | null
+}
+
+export interface DashboardSupportTicket {
+  id: number
+  subject: string
+  status: string
+  priority: string
+  suite_slug: string | null
+  cliente_nombre: string | null
+  created_at: string
+}
+
 export interface DashboardStats {
   total_clientes: number
   clientes_activos: number
   clientes_trial: number
+  clientes_config?: number
+  clientes_suspendidos?: number
+  demos_activas?: number
   clientes_api_enabled?: number
-  by_suite: { suite: string; count: number; color: string }[]
+  total_suites?: number
+  total_modulos?: number
+  total_addons?: number
+  suites_overview?: SuiteOverviewItem[]
+  by_suite: { suite: string; nombre?: string; count: number; color: string }[]
   by_plan: { plan: string; count: number }[]
+  by_status?: Record<string, number>
+  support?: {
+    total: number
+    open: number
+    in_progress: number
+    resolved: number
+    urgent_open: number
+    recent: DashboardSupportTicket[]
+  }
   recientes: Cliente[]
 }
 
