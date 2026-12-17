@@ -77,20 +77,27 @@ export default function Layout() {
   const onClientes = pathname.startsWith('/clientes')
   const onSuites   = pathname.startsWith('/suites')
 
-  return (
-    <div style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column', background: 'var(--app-bg)' }}>
+  const isDark = theme === 'dark'
 
-      {/* Top bar */}
+  return (
+    <div
+      className={isDark ? 'la-bg-dark' : 'la-bg-light'}
+      style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column' }}
+    >
+
+      {/* Top bar — Agent Manager frosted glass style */}
       <header style={{
-        minHeight: 52,
+        minHeight: 56,
         borderBottom: '1px solid var(--border)',
         flexShrink: 0,
         position: 'sticky',
         top: 0,
         zIndex: 100,
-        background: 'var(--app-bg)',
+        background: 'var(--header-bg)',
+        backdropFilter: 'blur(16px)',
+        WebkitBackdropFilter: 'blur(16px)',
       }}>
-        <div className="app-container" style={{ height: 52, display: 'flex', alignItems: 'center', gap: 0 }}>
+        <div className="app-container" style={{ height: 56, display: 'flex', alignItems: 'center', gap: 0 }}>
 
           {/* Mobile menu toggle */}
           <div className="header-mobile-toggle" style={{ marginRight: 8 }}>
@@ -102,38 +109,40 @@ export default function Layout() {
             </IconBtn>
           </div>
 
-          {/* Logo */}
+          {/* Logo — Agent Manager 30x30 badge */}
           <div style={{ display: 'flex', alignItems: 'center', gap: 9, marginRight: 20, flexShrink: 0 }}>
             <div style={{
-              width: 22, height: 22, borderRadius: 6, flexShrink: 0,
-              background: 'linear-gradient(135deg,#059669,#047857)',
+              width: 30, height: 30, borderRadius: 8, flexShrink: 0,
+              background: isDark ? '#22c55e' : '#1d1d1f',
               display: 'flex', alignItems: 'center', justifyContent: 'center',
+              boxShadow: 'var(--shadow-sm)',
             }}>
-              <LayoutGrid size={11} color="white" strokeWidth={2.5} />
+              <LayoutGrid size={15} color="white" strokeWidth={2.2} />
             </div>
-            <span style={{ fontSize: 13, fontWeight: 600, color: 'var(--text-1)', letterSpacing: '-0.3px', whiteSpace: 'nowrap' }}>
+            <span style={{ fontSize: '0.9375rem', fontWeight: 700, color: 'var(--text-1)', letterSpacing: '-0.3px', whiteSpace: 'nowrap' }}>
               ERP Manager
             </span>
           </div>
 
-          {/* Desktop Nav */}
+          {/* Desktop Segmented Nav — Agent Manager exact pill control */}
           <nav className="header-desktop-nav" aria-label="Navegacion principal">
             {NAV.map(({ to, label, icon: Icon }) => (
               <NavLink
                 key={to}
                 to={to}
                 style={({ isActive }) => ({
-                  display: 'flex', alignItems: 'center', gap: 5,
-                  padding: '6px 12px', borderRadius: 7,
-                  background: isActive ? 'rgba(255,255,255,0.07)' : 'transparent',
-                  fontSize: 12, fontWeight: isActive ? 600 : 400,
+                  display: 'flex', alignItems: 'center', gap: 6,
+                  padding: '0.3125rem 0.9rem', borderRadius: 8,
+                  background: isActive ? 'var(--seg-active)' : 'transparent',
+                  fontSize: '0.8125rem', fontWeight: isActive ? 600 : 400,
                   color: isActive ? 'var(--text-1)' : 'var(--text-2)',
-                  letterSpacing: '-0.1px',
+                  boxShadow: isActive ? 'var(--shadow-sm)' : 'none',
                   textDecoration: 'none',
                   whiteSpace: 'nowrap',
+                  transition: 'all 0.15s ease',
                 })}
               >
-                <Icon size={13} strokeWidth={1.75} />
+                <Icon size={13} strokeWidth={1.9} />
                 {label}
               </NavLink>
             ))}
@@ -340,12 +349,12 @@ function IconBtn({ onClick, label, children }: {
       aria-label={label}
       style={{
         display: 'flex', alignItems: 'center', justifyContent: 'center',
-        width: 32, height: 32, borderRadius: 8, flexShrink: 0,
-        background: 'transparent',
-        border: '1px solid var(--border)',
+        width: 34, height: 34, borderRadius: 10, flexShrink: 0,
+        background: 'var(--surface-2)',
+        border: '1px solid var(--border-2)',
         cursor: 'pointer',
         color: 'var(--text-2)',
-        transition: 'background 0.15s, color 0.15s',
+        transition: 'background 0.15s, color 0.15s, transform 0.12s',
       }}
       onMouseEnter={(e) => {
         (e.currentTarget as HTMLButtonElement).style.background = 'var(--surface-2)'
