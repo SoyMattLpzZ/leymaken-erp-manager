@@ -128,6 +128,39 @@ export interface DashboardStats {
   recientes: Cliente[]
 }
 
+export type ImplementationType =
+  | 'zkteco_biometric'
+  | 'custom_api'
+  | 'webhook'
+  | 'erp_sync'
+  | 'ecommerce_api'
+
+export type ImplementationAuthType = 'none' | 'bearer' | 'api_key' | 'basic'
+
+export interface ClienteImplementation {
+  id: number
+  cliente_id: number
+  name: string
+  type: ImplementationType
+  module_slug: string | null
+  base_url: string
+  health_path: string
+  auth_type: ImplementationAuthType
+  auth_header: string | null
+  auth_token: string | null
+  poll_interval_seconds: number
+  config: Record<string, unknown> | null
+  is_active: boolean
+  last_status: 'online' | 'offline' | 'error' | 'unknown'
+  last_http_code: number | null
+  last_latency_ms: number | null
+  last_checked_at: string | null
+  last_response_preview: string | null
+  notes: string | null
+  created_at: string
+  updated_at: string
+}
+
 export interface AuthUser {
   id: number
   name: string

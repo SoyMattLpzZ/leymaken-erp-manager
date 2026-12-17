@@ -4,8 +4,9 @@ import { ArrowLeft, Database, Key, Copy, RefreshCw, Eye, EyeOff, Loader2, Plus, 
 import api from '@/api/client'
 import type { Cliente, ApiKey, ClienteStatus, ClientePlan, Suite, ClienteModuleItem } from '@/types'
 import { getPortalHost, getPortalUrl } from '@/utils/portal'
+import TabImplementaciones from '@/components/TabImplementaciones'
 
-type Tab = 'general' | 'database' | 'modulos' | 'actividad'
+type Tab = 'general' | 'database' | 'modulos' | 'implementaciones' | 'actividad'
 
 const STATUS_BADGE: Record<ClienteStatus, string> = {
   activo:     'badge-green',
@@ -106,10 +107,11 @@ export default function ClienteDetail() {
   )
 
   const TABS: { id: Tab; label: string }[] = [
-    { id: 'general',   label: 'General' },
-    { id: 'database',  label: 'Base de datos' },
-    { id: 'modulos',   label: 'Módulos' },
-    { id: 'actividad', label: 'Actividad' },
+    { id: 'general',          label: 'General' },
+    { id: 'database',         label: 'Base de datos' },
+    { id: 'modulos',          label: 'Módulos' },
+    { id: 'implementaciones', label: 'Implementaciones' },
+    { id: 'actividad',        label: 'Actividad' },
   ]
 
   return (
@@ -200,6 +202,7 @@ export default function ClienteDetail() {
         />
       )}
       {tab === 'modulos' && <TabModulos clienteId={cliente.id} suiteNombre={cliente.suite?.nombre} />}
+      {tab === 'implementaciones' && <TabImplementaciones clienteId={cliente.id} clienteNombre={cliente.nombre} />}
       {tab === 'actividad' && <TabActividad clienteId={parseInt(id!)} />}
 
     </div>

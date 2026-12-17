@@ -7,6 +7,7 @@ use App\Http\Controllers\Api\ClienteController;
 use App\Http\Controllers\Api\SuiteController;
 use App\Http\Controllers\Api\ModuleController;
 use App\Http\Controllers\Api\ApiKeyController;
+use App\Http\Controllers\Api\ClienteImplementationController;
 use App\Http\Controllers\Api\SupportTicketController;
 
 // ── Auth ──────────────────────────────────────────────────────────────────────
@@ -44,6 +45,13 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('/clientes/{id}/api-keys',           [ApiKeyController::class, 'index']);
     Route::post('/clientes/{id}/api-keys',          [ApiKeyController::class, 'store']);
     Route::delete('/clientes/{id}/api-keys/{keyId}', [ApiKeyController::class, 'destroy']);
+
+    // Custom Implementations / External APIs per cliente
+    Route::get('/clientes/{id}/implementations',                  [ClienteImplementationController::class, 'index']);
+    Route::post('/clientes/{id}/implementations',                 [ClienteImplementationController::class, 'store']);
+    Route::patch('/clientes/{id}/implementations/{implId}',       [ClienteImplementationController::class, 'update']);
+    Route::delete('/clientes/{id}/implementations/{implId}',      [ClienteImplementationController::class, 'destroy']);
+    Route::post('/clientes/{id}/implementations/{implId}/test',   [ClienteImplementationController::class, 'test']);
 
     // Support Tickets
     Route::get('/tickets',            [SupportTicketController::class, 'index']);
