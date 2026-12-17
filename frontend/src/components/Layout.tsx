@@ -1,9 +1,10 @@
 ﻿import { Outlet, NavLink, useNavigate, useLocation } from 'react-router-dom'
-import { LayoutGrid, Users, Monitor, Bell, Sun, Moon, Plus, Layers, LogOut, Menu, X, LifeBuoy } from 'lucide-react'
+import { LayoutGrid, Users, Monitor, Bell, Sun, Moon, Plus, Building2, LogOut, Menu, X, LifeBuoy } from 'lucide-react'
 import { useRef, useState, useEffect } from 'react'
 import { useAuthStore } from '@/stores/authStore'
 import { useUIStore } from '@/stores/uiStore'
 import ClienteModal from '@/components/ClienteModal'
+import HabilitarSuiteModal from '@/components/HabilitarSuiteModal'
 
 const NAV = [
   { to: '/dashboard', label: 'Dashboard',         icon: Monitor },
@@ -22,7 +23,12 @@ interface Notif {
 
 export default function Layout() {
   const { user, logout }                                                         = useAuthStore()
-  const { theme, toggleTheme, clienteModal, openClienteModal, closeClienteModal } = useUIStore()
+  const {
+    theme, toggleTheme,
+    clienteModal, openClienteModal, closeClienteModal,
+    suiteModal, suiteModalClienteId, openSuiteModal, closeSuiteModal,
+    bumpRefresh,
+  } = useUIStore()
   const navigate                                                                 = useNavigate()
   const { pathname }                                                             = useLocation()
   const [avatarOpen, setAvatarOpen]                                              = useState(false)
@@ -73,8 +79,6 @@ export default function Layout() {
   const initials = user?.name
     ? user.name.split(' ').map((n: string) => n[0]).slice(0, 2).join('').toUpperCase()
     : 'M'
-
-  const onSuites   = pathname.startsWith('/suites')
 
   const isDark = theme === 'dark'
 
@@ -222,38 +226,49 @@ export default function Layout() {
               {isDark ? <Sun size={15} strokeWidth={1.9} /> : <Moon size={15} strokeWidth={1.9} />}
             </IconBtn>
 
-            {/* 3. Primary CTA */}
-            {onSuites && (
+            {/* 3. Action buttons — exact Agent Manager pair: Nuevo cliente + Nueva suite */}
+            <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
               <button
-                className="btn-secondary"
-                aria-label="Asignar suite"
-                style={{ padding: '0.42rem 0.8rem', fontSize: '0.8rem', fontWeight: 600, whiteSpace: 'nowrap', flexShrink: 0 }}
-                onClick={() => navigate('/clientes')}
+                onClick={openClienteModal}
+                aria-label="Nuevo cliente"
+                style={{
+                  display: 'inline-flex', alignItems: 'center', gap: 5,
+                  background: 'var(--surface-2)',
+                  color: 'var(--text-1)',
+                  border: '1px solid var(--border-2)',
+                  borderRadius: 10,
+                  padding: '0.42rem 0.8rem',
+                  fontWeight: 600,
+                  fontSize: '0.8rem',
+                  cursor: 'pointer',
+                  whiteSpace: 'nowrap',
+                  flexShrink: 0,
+                }}
               >
-                <Layers size={14} strokeWidth={1.9} />
-                <span className="header-cta-text">Asignar suite</span>
+                <Building2 size={14} strokeWidth={1.9} />
+                <span className="header-cta-text">Nuevo cliente</span>
               </button>
-            )}
-            <button
-              onClick={openClienteModal}
-              aria-label="Nueva empresa"
-              style={{
-                display: 'inline-flex', alignItems: 'center', gap: 5,
-                background: isDark ? '#22c55e' : '#1d1d1f',
-                color: '#ffffff',
-                border: 'none',
-                borderRadius: 10,
-                padding: '0.4375rem 0.85rem',
-                fontWeight: 600,
-                fontSize: '0.8rem',
-                cursor: 'pointer',
-                whiteSpace: 'nowrap',
-                flexShrink: 0,
-              }}
-            >
-              <Plus size={14} strokeWidth={2.3} />
-              <span className="header-cta-text">Nueva empresa</span>
-            </button>
+              <button
+                onClick={() => openSuiteModal()}
+                aria-label="Nueva suite"
+                style={{
+                  display: 'inline-flex', alignItems: 'center', gap: 5,
+                  background: isDark ? '#22c55e' : '#1d1d1f',
+                  color: '#ffffff',
+                  border: 'none',
+                  borderRadius: 10,
+                  padding: '0.4375rem 0.85rem',
+                  fontWeight: 600,
+                  fontSize: '0.8rem',
+                  cursor: 'pointer',
+                  whiteSpace: 'nowrap',
+                  flexShrink: 0,
+                }}
+              >
+                <Plus size={14} strokeWidth={2.3} />
+                <span className="header-cta-text">Nueva suite</span>
+              </button>
+            </div>
 
             {/* 4. Avatar dropdown */}
             <div ref={avatarRef} style={{ position: 'relative', flexShrink: 0 }}>
@@ -341,11 +356,17 @@ export default function Layout() {
         </div>
       </main>
 
-      {/* Global modal */}
+      {/* Global modals */}
       <ClienteModal
         open={clienteModal}
         onClose={closeClienteModal}
-        onCreated={() => { closeClienteModal(); navigate('/clientes') }}
+        onCreated={() => { closeClienteModal(); bumpRefresh(); navigate('/clientes') }}
+      />
+      <HabilitarSuiteModal
+        open={suiteModal}
+        initialClienteId={suiteModalClienteId}
+        onClose={closeSuiteModal}
+        onAssigned={() => { closeSuiteModal(); bumpRefresh(); navigate('/clientes') }}
       />
     </div>
   )
