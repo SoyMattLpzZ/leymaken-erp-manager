@@ -87,7 +87,7 @@ class DashboardController extends Controller
 
             $recentTickets = DB::table('support_tickets as t')
                 ->leftJoin('clientes as c', 'c.id', '=', 't.company_id')
-                ->select('t.id', 't.subject', 't.status', 't.priority', 't.suite_slug', 't.created_at', 'c.nombre as cliente_nombre')
+                ->select('t.id', 't.subject', 't.status', 't.priority', 't.suite as suite_slug', 't.created_at', 'c.nombre as cliente_nombre')
                 ->whereIn('t.status', ['open', 'in_progress'])
                 ->orderByRaw("FIELD(t.priority, 'urgent', 'high', 'medium', 'low')")
                 ->orderByDesc('t.created_at')
