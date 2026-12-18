@@ -157,7 +157,12 @@ class ClienteController extends Controller
         $byId   = $allModules->keyBy('id');
         $bySlug = $allModules->keyBy('slug');
 
-        // Expand dependencies automatically
+        $suiteModuleIds = $cliente->suite
+            ? $cliente->suite->modules->pluck('id')->all()
+            : [];
+
+        // Expand dependencies only for cross-suite/add-on modules (never pull external
+        // modules automatically from a suite's own native modules, e.g. Gerencia's inventario/compras)
         $enabledSet = [];
         $queue = array_map('intval', $data['enabled_module_ids']);
         while (!empty($queue)) {
@@ -166,6 +171,9 @@ class ClienteController extends Controller
                 continue;
             }
             $enabledSet[$mid] = true;
+            if (in_array($mid, $suiteModuleIds, true)) {
+                continue;
+            }
             $requires = $byId->get($mid)->requires ?? [];
             foreach ($requires as $reqSlug) {
                 $reqMod = $bySlug->get($reqSlug);
@@ -174,10 +182,6 @@ class ClienteController extends Controller
                 }
             }
         }
-
-        $suiteModuleIds = $cliente->suite
-            ? $cliente->suite->modules->pluck('id')->all()
-            : [];
 
         $syncPayload = [];
         foreach ($allModules as $m) {
