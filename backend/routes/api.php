@@ -9,11 +9,15 @@ use App\Http\Controllers\Api\ModuleController;
 use App\Http\Controllers\Api\ApiKeyController;
 use App\Http\Controllers\Api\ClienteImplementationController;
 use App\Http\Controllers\Api\SupportTicketController;
+use App\Http\Controllers\Api\SystemConfigController;
 
 // ── Auth ──────────────────────────────────────────────────────────────────────
 Route::post('/auth/login',  [AuthController::class, 'login'])->middleware('throttle:10,1');
 Route::post('/auth/logout', [AuthController::class, 'logout'])->middleware('auth:sanctum');
 Route::get('/auth/me',      [AuthController::class, 'me'])->middleware('auth:sanctum');
+
+// ── Internal Sister-System Bridge (X-Internal-Secret) ─────────────────────────
+Route::get('/internal/clients', [SystemConfigController::class, 'internalClients']);
 
 // ── Protected ─────────────────────────────────────────────────────────────────
 Route::middleware('auth:sanctum')->group(function () {
@@ -58,4 +62,12 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('/tickets',           [SupportTicketController::class, 'store']);
     Route::patch('/tickets/{id}',     [SupportTicketController::class, 'update']);
     Route::delete('/tickets/{id}',    [SupportTicketController::class, 'destroy']);
+
+    // Global System Config, Bridge Tokens & Sister-System Implementations
+    Route::get('/system/config',              [SystemConfigController::class, 'index']);
+    Route::patch('/system/config',            [SystemConfigController::class, 'update']);
+    Route::post('/system/tokens/rotate',      [SystemConfigController::class, 'rotateBridgeToken']);
+    Route::post('/system/test-bridge',        [SystemConfigController::class, 'testAgentBridge']);
+    Route::post('/system/admins',             [SystemConfigController::class, 'createAdmin']);
+    Route::delete('/system/admins/{id}',      [SystemConfigController::class, 'deleteAdmin']);
 });

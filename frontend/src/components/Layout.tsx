@@ -1,10 +1,11 @@
 ﻿import { Outlet, NavLink, useNavigate, useLocation } from 'react-router-dom'
-import { LayoutGrid, Users, Monitor, Bell, Sun, Moon, Plus, Building2, LogOut, Menu, X, LifeBuoy } from 'lucide-react'
+import { LayoutGrid, Users, Monitor, Bell, Sun, Moon, Plus, Building2, LogOut, Menu, X, LifeBuoy, Settings } from 'lucide-react'
 import { useRef, useState, useEffect } from 'react'
 import { useAuthStore } from '@/stores/authStore'
 import { useUIStore } from '@/stores/uiStore'
 import ClienteModal from '@/components/ClienteModal'
 import HabilitarSuiteModal from '@/components/HabilitarSuiteModal'
+import SystemConfigModal from '@/components/SystemConfigModal'
 
 const NAV = [
   { to: '/dashboard', label: 'Dashboard',         icon: Monitor },
@@ -32,6 +33,7 @@ export default function Layout() {
   const navigate                                                                 = useNavigate()
   const { pathname }                                                             = useLocation()
   const [avatarOpen, setAvatarOpen]                                              = useState(false)
+  const [configOpen, setConfigOpen]                                              = useState(false)
   const [bellOpen, setBellOpen]                                                  = useState(false)
   const [mobileNavOpen, setMobileNavOpen]                                        = useState(false)
   const [notifs, setNotifs]                                                      = useState<Notif[]>([])
@@ -303,6 +305,9 @@ export default function Layout() {
                     <div style={{ fontSize: 11.5, color: 'var(--text-3)', marginTop: 1 }}>{user?.email ?? 'ERP Manager'}</div>
                   </div>
                   <div style={{ padding: '6px' }}>
+                    <DropItem icon={<Settings size={14} strokeWidth={1.8} />} onClick={() => { setAvatarOpen(false); setConfigOpen(true) }}>
+                      Configuración
+                    </DropItem>
                     <DropItem icon={<LogOut size={14} strokeWidth={1.8} />} onClick={handleLogout} danger>
                       Salir
                     </DropItem>
@@ -367,6 +372,12 @@ export default function Layout() {
         initialClienteId={suiteModalClienteId}
         onClose={closeSuiteModal}
         onAssigned={() => { closeSuiteModal(); bumpRefresh(); navigate('/clientes') }}
+      />
+      <SystemConfigModal
+        open={configOpen}
+        onClose={() => setConfigOpen(false)}
+        isDark={isDark}
+        onToggleTheme={toggleTheme}
       />
     </div>
   )
