@@ -21,7 +21,6 @@ export default function Clientes() {
   const [loading, setLoading]   = useState(true)
   const navigate                = useNavigate()
   const clienteModal            = useUIStore((s) => s.clienteModal)
-  const closeClienteModal       = useUIStore((s) => s.closeClienteModal)
 
   const load = () =>
     api.get('/clientes').then((r) => setClientes(r.data)).finally(() => setLoading(false))
