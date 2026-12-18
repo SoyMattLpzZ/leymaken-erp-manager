@@ -389,9 +389,73 @@ function TabGeneral({ cliente, suites, deleting, initialEditing = false, onUpdat
           </div>
         </div>
         {cliente.admin_email ? (
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px 24px', fontSize: 12, fontFamily: 'monospace', color: 'var(--text-2)' }}>
-            <div>Email: <span style={{ color: 'var(--text-1)' }}>{cliente.admin_email}</span></div>
-            <div>Clave temporal: <span style={{ color: 'var(--text-1)' }}>{cliente.admin_temp_password ?? '—'}</span></div>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px 24px', fontSize: 12, fontFamily: 'monospace', color: 'var(--text-2)', alignItems: 'center' }}>
+              <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                Email: <span style={{ color: 'var(--text-1)', fontWeight: 600 }}>{cliente.admin_email}</span>
+                <button
+                  type="button"
+                  className="btn-ghost"
+                  style={{ padding: '2px 6px', fontSize: 10.5 }}
+                  onClick={() => navigator.clipboard.writeText(cliente.admin_email!)}
+                  title="Copiar email"
+                >
+                  <Copy size={10} />
+                </button>
+              </div>
+              <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                Clave:
+                {cliente.admin_password_synced === false ? (
+                  <span className="badge badge-amber" style={{ fontSize: 10.5, fontFamily: 'inherit' }}>
+                    Cambiada por el usuario (usa Resetear clave)
+                  </span>
+                ) : (
+                  <>
+                    <span style={{ color: 'var(--text-1)', fontWeight: 600 }}>{cliente.admin_temp_password ?? '—'}</span>
+                    {cliente.admin_temp_password && (
+                      <button
+                        type="button"
+                        className="btn-ghost"
+                        style={{ padding: '2px 6px', fontSize: 10.5 }}
+                        onClick={() => navigator.clipboard.writeText(cliente.admin_temp_password!)}
+                        title="Copiar clave"
+                      >
+                        <Copy size={10} />
+                      </button>
+                    )}
+                  </>
+                )}
+              </div>
+            </div>
+
+            {cliente.tenant_users && cliente.tenant_users.length > 0 && (
+              <div style={{ paddingTop: 8, borderTop: '1px solid var(--border)', display: 'flex', flexDirection: 'column', gap: 6 }}>
+                <div style={{ fontSize: 10.5, fontWeight: 600, letterSpacing: 0.4, textTransform: 'uppercase', color: 'var(--text-3)' }}>
+                  Usuarios registrados en la suite ({cliente.tenant_users.length})
+                </div>
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+                  {cliente.tenant_users.map((u) => (
+                    <button
+                      key={u.id}
+                      type="button"
+                      onClick={() => navigator.clipboard.writeText(u.email)}
+                      title="Clic para copiar email"
+                      style={{
+                        display: 'inline-flex', alignItems: 'center', gap: 6,
+                        padding: '4px 10px', borderRadius: 999,
+                        background: 'var(--surface-2)', border: '1px solid var(--border)',
+                        fontSize: 11.5, color: 'var(--text-1)', cursor: 'pointer',
+                      }}
+                    >
+                      <span style={{ width: 6, height: 6, borderRadius: '50%', background: u.active ? '#22c55e' : '#ef4444' }} />
+                      <span style={{ fontFamily: 'monospace' }}>{u.email}</span>
+                      <span style={{ fontSize: 10, color: 'var(--text-3)' }}>({u.role})</span>
+                      <Copy size={10} style={{ color: 'var(--text-3)' }} />
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
           </div>
         ) : (
           <div style={{ fontSize: 12, color: 'var(--text-3)' }}>

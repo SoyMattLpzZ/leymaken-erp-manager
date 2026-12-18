@@ -49,9 +49,10 @@ class ClienteController extends Controller
 
     public function show(int $id)
     {
-        return response()->json(
-            Cliente::with('suite')->findOrFail($id)
-        );
+        $cliente = Cliente::with('suite')->findOrFail($id);
+        app(TenantProvisioner::class)->attachLiveTenantAccess($cliente);
+
+        return response()->json($cliente);
     }
 
     public function update(Request $request, int $id)
@@ -94,7 +95,10 @@ class ClienteController extends Controller
             $data['email'] ?? null
         );
 
-        return response()->json($cliente->fresh()->load('suite'));
+        $fresh = $cliente->fresh()->load('suite');
+        app(TenantProvisioner::class)->attachLiveTenantAccess($fresh);
+
+        return response()->json($fresh);
     }
 
     public function modules(int $id)

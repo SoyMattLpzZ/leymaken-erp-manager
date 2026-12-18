@@ -49,6 +49,17 @@ export interface Suite {
 export type ClienteStatus = 'activo' | 'trial' | 'suspendido' | 'config'
 export type ClientePlan = 'starter' | 'pro' | 'enterprise'
 
+export interface TenantUserSummary {
+  id: number
+  name: string | null
+  email: string
+  role: string
+  active: boolean
+  status: string | null
+  last_login_at: string | null
+  updated_at: string | null
+}
+
 export interface Cliente {
   id: number
   nombre: string
@@ -66,6 +77,8 @@ export interface Cliente {
   demo_password?: string | null
   admin_email?: string | null
   admin_temp_password?: string | null
+  admin_password_synced?: boolean
+  tenant_users?: TenantUserSummary[]
   created_at: string
 }
 

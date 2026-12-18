@@ -22,6 +22,13 @@ class SuiteController extends Controller
             ->orderBy('nombre')
             ->get();
 
+        $provisioner = app(TenantProvisioner::class);
+        $suites->each(function ($s) use ($provisioner) {
+            if ($s->demo) {
+                $provisioner->attachLiveTenantAccess($s->demo);
+            }
+        });
+
         return response()->json($suites);
     }
 
