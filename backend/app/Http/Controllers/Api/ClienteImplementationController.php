@@ -135,4 +135,71 @@ class ClienteImplementationController extends Controller
 
         return response()->json($impl->fresh());
     }
+
+    public function sync(Request $request, int $clienteId, int $implId)
+    {
+        $cliente = Cliente::findOrFail($clienteId);
+        $impl    = ClienteImplementation::where('cliente_id', $clienteId)->findOrFail($implId);
+
+        $url = rtrim($impl->base_url, '/') . '/sync';
+
+        $headers = ['Accept' => 'application/json'];
+        if ($impl->auth_type === 'bearer' && $impl->auth_token) {
+            $headers['Authorization'] = 'Bearer ' . $impl->auth_token;
+        } elseif ($impl->auth_type === 'api_key' && $impl->auth_token) {
+            $headerName = $impl->auth_header ?: 'X-API-Key';
+            $headers[$headerName] = $impl->auth_token;
+        } elseif ($impl->auth_type === 'basic' && $impl->auth_token) {
+            $headers['Authorization'] = 'Basic ' . base64_encode($impl->auth_token);
+        }
+
+        $payload = [
+            'target_company_id' => $cliente->id,
+            'source_company_id' => (int) ($request->input('source_company_id') ?? ($impl->config['source_company_id'] ?? 13)),
+            'include_commerce'  => (bool) ($request->input('include_commerce', true)),
+        ];
+
+        $start = microtime(true);
+        try {
+            $resp = Http::timeout(90)->withHeaders($headers)->post($url, $payload);
+            $latencyMs = (int) round((microtime(true) - $start) * 1000);
+            $code = $resp->status();
+            $body = trim(substr($resp->body(), 0, 400));
+
+            $impl->update([
+                'last_status'           => $code >= 200 && $code < 400 ? 'online' : 'offline',
+                'last_http_code'        => $code,
+                'last_latency_ms'       => $latencyMs,
+                'last_checked_at'       => now(),
+                'last_response_preview' => $body !== '' ? $body : "HTTP {$code}",
+            ]);
+
+            if (! $resp->successful()) {
+                return response()->json([
+                    'message'        => 'Error al sincronizar datos desde el origen.',
+                    'implementation' => $impl->fresh(),
+                    'result'         => $resp->json() ?? $body,
+                ], $code >= 400 ? $code : 502);
+            }
+
+            return response()->json([
+                'implementation' => $impl->fresh(),
+                'result'         => $resp->json(),
+            ]);
+        } catch (\Throwable $e) {
+            $latencyMs = (int) round((microtime(true) - $start) * 1000);
+            $impl->update([
+                'last_status'           => 'error',
+                'last_http_code'        => null,
+                'last_latency_ms'       => $latencyMs,
+                'last_checked_at'       => now(),
+                'last_response_preview' => substr($e->getMessage(), 0, 400),
+            ]);
+
+            return response()->json([
+                'message'        => 'No se pudo conectar al endpoint de sincronización: ' . $e->getMessage(),
+                'implementation' => $impl->fresh(),
+            ], 502);
+        }
+    }
 }

@@ -66,6 +66,8 @@ export default function TabImplementaciones({ clienteId, clienteNombre }: { clie
   const [form, setForm]           = useState<FormState>(EMPTY_FORM)
   const [saving, setSaving]       = useState(false)
   const [testingId, setTestingId] = useState<number | null>(null)
+  const [syncingId, setSyncingId] = useState<number | null>(null)
+  const [syncMsg, setSyncMsg]     = useState<string | null>(null)
   const [togglingId, setTogglingId] = useState<number | null>(null)
 
   const load = useCallback(() => {
@@ -157,6 +159,35 @@ export default function TabImplementaciones({ clienteId, clienteNombre }: { clie
     }
   }
 
+  const handleSync = async (item: ClienteImplementation) => {
+    setSyncingId(item.id)
+    setError(null)
+    setSyncMsg(null)
+    try {
+      const { data } = await api.post(`/clientes/${clienteId}/implementations/${item.id}/sync`, {
+        include_commerce: true,
+      })
+      if (data.implementation) {
+        setItems((prev) => prev.map((x) => (x.id === item.id ? data.implementation : x)))
+      }
+      const g = data.result?.gerencia_synced
+      const c = data.result?.commerce_synced
+      if (g) {
+        setSyncMsg(
+          `Sincronizado: ${g.gerencia_ventas ?? 0} ventas, ${g.gerencia_inventario ?? 0} inventario, ${g.gerencia_clientes ?? 0} clientes` +
+          (c ? ` · Commerce: +${c.products_created ?? 0} productos, +${c.customers_created ?? 0} clientes.` : '.')
+        )
+      } else {
+        setSyncMsg(`Sincronización completada para "${item.name}".`)
+      }
+    } catch (err: unknown) {
+      const msg = (err as { response?: { data?: { message?: string } } })?.response?.data?.message
+      setError(msg ?? `Error al sincronizar "${item.name}".`)
+    } finally {
+      setSyncingId(null)
+    }
+  }
+
   const handleToggle = async (item: ClienteImplementation) => {
     setTogglingId(item.id)
     setError(null)
@@ -219,6 +250,13 @@ export default function TabImplementaciones({ clienteId, clienteNombre }: { clie
       {error && (
         <div style={{ background: 'rgba(239,68,68,0.1)', border: '1px solid rgba(239,68,68,0.25)', borderRadius: 10, padding: '10px 14px', fontSize: 12.5, color: '#ef4444' }}>
           {error}
+        </div>
+      )}
+
+      {syncMsg && (
+        <div style={{ background: 'rgba(34,197,94,0.1)', border: '1px solid rgba(34,197,94,0.28)', borderRadius: 10, padding: '10px 14px', fontSize: 12.5, color: '#22c55e', display: 'flex', alignItems: 'center', gap: 8 }}>
+          <CheckCircle2 size={15} />
+          <span>{syncMsg}</span>
         </div>
       )}
 
@@ -501,6 +539,18 @@ export default function TabImplementaciones({ clienteId, clienteNombre }: { clie
                 )}
 
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: 8, marginTop: 12, paddingTop: 10, borderTop: '1px solid var(--border)' }}>
+                  {item.type === 'erp_sync' && (
+                    <button
+                      type="button"
+                      className="btn-primary"
+                      disabled={syncingId === item.id}
+                      onClick={() => handleSync(item)}
+                      style={{ fontSize: 12, padding: '5px 12px' }}
+                    >
+                      {syncingId === item.id ? <Loader2 size={12} style={{ animation: 'spin 1s linear infinite' }} /> : <Database size={12} />}
+                      {syncingId === item.id ? 'Sincronizando...' : 'Sincronizar datos'}
+                    </button>
+                  )}
                   <button
                     type="button"
                     className="btn-secondary"

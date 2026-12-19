@@ -58,6 +58,7 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::patch('/clientes/{id}/implementations/{implId}',       [ClienteImplementationController::class, 'update']);
     Route::delete('/clientes/{id}/implementations/{implId}',      [ClienteImplementationController::class, 'destroy']);
     Route::post('/clientes/{id}/implementations/{implId}/test',   [ClienteImplementationController::class, 'test']);
+    Route::post('/clientes/{id}/implementations/{implId}/sync',   [ClienteImplementationController::class, 'sync']);
 
     // Storefront / Sitio Web per cliente (leymaken-storefront bridge)
     Route::get('/clientes/{id}/storefront',    [StorefrontController::class, 'show']);
