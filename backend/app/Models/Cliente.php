@@ -11,7 +11,7 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
 class Cliente extends Model
 {
     protected $fillable = [
-        'nombre', 'slug', 'email', 'plan', 'status',
+        'nombre', 'razon_social', 'rnc', 'slug', 'email', 'telefono', 'direccion', 'plan', 'status',
         'suite_id', 'db_name', 'api_enabled',
         'is_demo', 'demo_expires_at', 'demo_email', 'demo_password',
         'admin_email', 'admin_temp_password',

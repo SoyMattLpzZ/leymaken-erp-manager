@@ -81,14 +81,18 @@ class ClienteController extends Controller
         $cliente = Cliente::findOrFail($id);
 
         $data = $request->validate([
-            'nombre'      => 'sometimes|string|max:255',
-            'email'       => 'sometimes|nullable|email',
-            'plan'        => 'sometimes|in:starter,pro,enterprise',
-            'status'      => 'sometimes|in:activo,trial,config,suspendido',
-            'suite_id'    => 'sometimes|nullable|exists:suites,id',
-            'suite_ids'   => 'sometimes|array',
-            'suite_ids.*' => 'integer|exists:suites,id',
-            'api_enabled' => 'sometimes|boolean',
+            'nombre'       => 'sometimes|string|max:255',
+            'razon_social' => 'sometimes|nullable|string|max:255',
+            'rnc'          => 'sometimes|nullable|string|max:50',
+            'email'        => 'sometimes|nullable|email',
+            'telefono'     => 'sometimes|nullable|string|max:50',
+            'direccion'    => 'sometimes|nullable|string|max:255',
+            'plan'         => 'sometimes|in:starter,pro,enterprise',
+            'status'       => 'sometimes|in:activo,trial,config,suspendido',
+            'suite_id'     => 'sometimes|nullable|exists:suites,id',
+            'suite_ids'    => 'sometimes|array',
+            'suite_ids.*'  => 'integer|exists:suites,id',
+            'api_enabled'  => 'sometimes|boolean',
         ]);
 
         $hasSuiteIds = array_key_exists('suite_ids', $data);

@@ -243,11 +243,15 @@ function TabGeneral({ cliente, suites, deleting, initialEditing = false, onUpdat
     : (cliente.suite_id ? [cliente.suite_id] : [])
 
   const [form, setForm] = useState({
-    nombre:    cliente.nombre,
-    email:     cliente.email ?? '',
-    plan:      cliente.plan as ClientePlan,
-    status:    cliente.status as ClienteStatus,
-    suite_ids: initialSuiteIds,
+    nombre:       cliente.nombre,
+    razon_social: cliente.razon_social ?? '',
+    rnc:          cliente.rnc ?? '',
+    email:        cliente.email ?? '',
+    telefono:     cliente.telefono ?? '',
+    direccion:    cliente.direccion ?? '',
+    plan:         cliente.plan as ClientePlan,
+    status:       cliente.status as ClienteStatus,
+    suite_ids:    initialSuiteIds,
   })
 
   const startEdit = () => {
@@ -255,11 +259,15 @@ function TabGeneral({ cliente, suites, deleting, initialEditing = false, onUpdat
       ? cliente.suites.map((s) => s.id)
       : (cliente.suite_id ? [cliente.suite_id] : [])
     setForm({
-      nombre:    cliente.nombre,
-      email:     cliente.email ?? '',
-      plan:      cliente.plan,
-      status:    cliente.status,
-      suite_ids: ids,
+      nombre:       cliente.nombre,
+      razon_social: cliente.razon_social ?? '',
+      rnc:          cliente.rnc ?? '',
+      email:        cliente.email ?? '',
+      telefono:     cliente.telefono ?? '',
+      direccion:    cliente.direccion ?? '',
+      plan:         cliente.plan,
+      status:       cliente.status,
+      suite_ids:    ids,
     })
     setError(null)
     setEditing(true)
@@ -271,12 +279,16 @@ function TabGeneral({ cliente, suites, deleting, initialEditing = false, onUpdat
     setError(null)
     try {
       const { data } = await api.patch(`/clientes/${cliente.id}`, {
-        nombre:    form.nombre,
-        email:     form.email || null,
-        plan:      form.plan,
-        status:    form.status,
-        suite_id:  form.suite_ids[0] ?? null,
-        suite_ids: form.suite_ids,
+        nombre:       form.nombre,
+        razon_social: form.razon_social || null,
+        rnc:          form.rnc || null,
+        email:        form.email || null,
+        telefono:     form.telefono || null,
+        direccion:    form.direccion || null,
+        plan:         form.plan,
+        status:       form.status,
+        suite_id:     form.suite_ids[0] ?? null,
+        suite_ids:    form.suite_ids,
       })
       onUpdated(data)
       setEditing(false)
@@ -293,12 +305,28 @@ function TabGeneral({ cliente, suites, deleting, initialEditing = false, onUpdat
       <form onSubmit={handleSave} className="card" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
         <div className="two-col-grid">
           <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
-            <label htmlFor="ed-nombre" style={{ fontSize: 10, fontWeight: 600, letterSpacing: 0.4, textTransform: 'uppercase', color: 'var(--text-2)' }}>Nombre</label>
+            <label htmlFor="ed-nombre" style={{ fontSize: 10, fontWeight: 600, letterSpacing: 0.4, textTransform: 'uppercase', color: 'var(--text-2)' }}>Nombre de marca</label>
             <input id="ed-nombre" className="input" value={form.nombre} onChange={(e) => setForm((f) => ({ ...f, nombre: e.target.value }))} required />
+          </div>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
+            <label htmlFor="ed-razon" style={{ fontSize: 10, fontWeight: 600, letterSpacing: 0.4, textTransform: 'uppercase', color: 'var(--text-2)' }}>Nombre comercial / Razón social</label>
+            <input id="ed-razon" className="input" placeholder="Ej: LicorLab S.R.L." value={form.razon_social} onChange={(e) => setForm((f) => ({ ...f, razon_social: e.target.value }))} />
+          </div>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
+            <label htmlFor="ed-rnc" style={{ fontSize: 10, fontWeight: 600, letterSpacing: 0.4, textTransform: 'uppercase', color: 'var(--text-2)' }}>RNC / ID Fiscal</label>
+            <input id="ed-rnc" className="input" placeholder="Ej: 131-12345-6" value={form.rnc} onChange={(e) => setForm((f) => ({ ...f, rnc: e.target.value }))} />
           </div>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
             <label htmlFor="ed-email" style={{ fontSize: 10, fontWeight: 600, letterSpacing: 0.4, textTransform: 'uppercase', color: 'var(--text-2)' }}>Email</label>
             <input id="ed-email" type="email" className="input" value={form.email} onChange={(e) => setForm((f) => ({ ...f, email: e.target.value }))} />
+          </div>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
+            <label htmlFor="ed-telefono" style={{ fontSize: 10, fontWeight: 600, letterSpacing: 0.4, textTransform: 'uppercase', color: 'var(--text-2)' }}>Teléfono</label>
+            <input id="ed-telefono" className="input" placeholder="809-000-0000" value={form.telefono} onChange={(e) => setForm((f) => ({ ...f, telefono: e.target.value }))} />
+          </div>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
+            <label htmlFor="ed-direccion" style={{ fontSize: 10, fontWeight: 600, letterSpacing: 0.4, textTransform: 'uppercase', color: 'var(--text-2)' }}>Dirección</label>
+            <input id="ed-direccion" className="input" placeholder="Santo Domingo, RD" value={form.direccion} onChange={(e) => setForm((f) => ({ ...f, direccion: e.target.value }))} />
           </div>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 5, gridColumn: '1 / -1' }}>
             <label style={{ fontSize: 10, fontWeight: 600, letterSpacing: 0.4, textTransform: 'uppercase', color: 'var(--text-2)' }}>Suites asignadas (puedes elegir varias)</label>
@@ -365,9 +393,13 @@ function TabGeneral({ cliente, suites, deleting, initialEditing = false, onUpdat
   }
 
   const fields = [
-    { label: 'Nombre', value: cliente.nombre },
+    { label: 'Nombre de marca', value: cliente.nombre },
+    { label: 'Nombre comercial / Razón social', value: cliente.razon_social || '— (pendiente en suite)' },
+    { label: 'RNC / ID Fiscal', value: cliente.rnc || '— (pendiente en suite)' },
     { label: 'Slug', value: cliente.slug },
     { label: 'Email', value: cliente.email ?? '—' },
+    { label: 'Teléfono', value: cliente.telefono || '—' },
+    { label: 'Dirección', value: cliente.direccion || '—' },
     { label: 'Suites', value: (cliente.suites && cliente.suites.length > 0) ? cliente.suites.map((s) => s.nombre).join(' + ') : (cliente.suite?.nombre ?? 'Sin asignar') },
     { label: 'Plan', value: cliente.plan },
     { label: 'Estado', value: cliente.status },

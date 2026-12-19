@@ -63,8 +63,12 @@ export interface TenantUserSummary {
 export interface Cliente {
   id: number
   nombre: string
+  razon_social?: string | null
+  rnc?: string | null
   slug: string
   email: string | null
+  telefono?: string | null
+  direccion?: string | null
   plan: ClientePlan
   status: ClienteStatus
   suite: Suite | null
