@@ -200,4 +200,33 @@ class SystemConfigController extends Controller
             'clients' => $clients,
         ]);
     }
+
+    /**
+     * Authenticated proxy for ERP Manager UI: fetches clients from Agent Manager
+     * so "Nueva empresa" can autocomplete & import existing Agent Manager clients.
+     */
+    public function agentClients()
+    {
+        $url   = rtrim((string) $this->getSetting('agent_manager_url', 'https://agents-api.leymaken.com'), '/');
+        $token = (string) $this->getSetting('agent_manager_token', '');
+
+        try {
+            $headers = ['Accept' => 'application/json'];
+            if ($token !== '') {
+                $headers['X-Internal-Secret'] = $token;
+            }
+            $resp = Http::timeout(6)->withHeaders($headers)->get($url . '/api/internal/clients');
+
+            if (!$resp->successful()) {
+                return response()->json(['source' => 'agents-manager', 'clients' => [], 'error' => 'HTTP ' . $resp->status()]);
+            }
+            $json = $resp->json() ?: [];
+            return response()->json([
+                'source'  => 'agents-manager',
+                'clients' => $json['clients'] ?? [],
+            ]);
+        } catch (\Throwable $e) {
+            return response()->json(['source' => 'agents-manager', 'clients' => [], 'error' => $e->getMessage()]);
+        }
+    }
 }

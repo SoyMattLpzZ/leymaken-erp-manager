@@ -1,14 +1,27 @@
 import { useState, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { ArrowLeft, Loader2 } from 'lucide-react'
+import { ArrowLeft, Loader2, Bot, Search } from 'lucide-react'
 import api from '@/api/client'
 import type { Suite } from '@/types'
+
+interface AgentClientSuggestion {
+  id: number
+  nombre: string
+  name?: string | null
+  slug: string
+  email?: string | null
+  plan?: string | null
+}
 
 export default function ClienteNuevo() {
   const navigate = useNavigate()
   const [suites, setSuites]   = useState<Suite[]>([])
   const [saving, setSaving]   = useState(false)
   const [error, setError]     = useState<string | null>(null)
+  const [agentClients, setAgentClients] = useState<AgentClientSuggestion[]>([])
+  const [searchSister, setSearchSister] = useState('')
+  const [showDropdown, setShowDropdown] = useState(false)
+  const [linkedFrom, setLinkedFrom]     = useState<string | null>(null)
 
   const [form, setForm] = useState({
     nombre:   '',
@@ -20,6 +33,9 @@ export default function ClienteNuevo() {
 
   useEffect(() => {
     api.get('/suites').then((r) => setSuites(r.data))
+    api.get<{ clients: AgentClientSuggestion[] }>('/system/agent-clients')
+      .then((r) => setAgentClients(r.data?.clients ?? []))
+      .catch(() => setAgentClients([]))
   }, [])
 
   const slugify = (s: string) =>
@@ -27,6 +43,30 @@ export default function ClienteNuevo() {
 
   const handleNombre = (v: string) => {
     setForm((f) => ({ ...f, nombre: v, slug: slugify(v) }))
+  }
+
+  const filteredAgentClients = agentClients.filter((c) => {
+    const q = searchSister.trim().toLowerCase()
+    if (!q) return true
+    return (
+      (c.nombre || '').toLowerCase().includes(q) ||
+      (c.slug || '').toLowerCase().includes(q) ||
+      (c.email || '').toLowerCase().includes(q)
+    )
+  }).slice(0, 6)
+
+  const pickAgentClient = (c: AgentClientSuggestion) => {
+    const validPlan = (c.plan === 'pro' || c.plan === 'enterprise' ? c.plan : 'starter') as 'starter' | 'pro' | 'enterprise'
+    setForm((f) => ({
+      ...f,
+      nombre: c.nombre || c.name || '',
+      slug:   c.slug || slugify(c.nombre || c.name || ''),
+      email:  c.email || '',
+      plan:   validPlan,
+    }))
+    setLinkedFrom(c.nombre || c.name || c.slug)
+    setSearchSister('')
+    setShowDropdown(false)
   }
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -72,6 +112,61 @@ export default function ClienteNuevo() {
 
       <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
         <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+
+          {agentClients.length > 0 && (
+            <div style={{ position: 'relative' }}>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 5 }}>
+                <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: 11, fontWeight: 600, color: '#22c55e' }}>
+                  <Bot size={13} /> Importar desde Agent Manager
+                </span>
+                {linkedFrom && (
+                  <span style={{ fontSize: 10, padding: '2px 7px', borderRadius: 99, background: 'rgba(34,197,94,0.14)', color: '#4ade80', fontWeight: 600 }}>
+                    Vinculado: {linkedFrom}
+                  </span>
+                )}
+              </div>
+              <div style={{ position: 'relative' }}>
+                <Search size={13} style={{ position: 'absolute', left: 10, top: '50%', transform: 'translateY(-50%)', color: 'var(--text-3)' }} />
+                <input
+                  className="input"
+                  style={{ paddingLeft: 30, fontSize: 12 }}
+                  value={searchSister}
+                  onFocus={() => setShowDropdown(true)}
+                  onBlur={() => setTimeout(() => setShowDropdown(false), 160)}
+                  onChange={(e) => { setSearchSister(e.target.value); setShowDropdown(true) }}
+                  placeholder={`Buscar entre ${agentClients.length} cliente(s) de Agent Manager...`}
+                />
+              </div>
+              {showDropdown && filteredAgentClients.length > 0 && (
+                <div style={{
+                  position: 'absolute', left: 0, right: 0, top: '100%', marginTop: 4, zIndex: 30,
+                  background: 'var(--surface)', border: '1px solid var(--border-2)', borderRadius: 10,
+                  boxShadow: '0 14px 32px rgba(0,0,0,0.45)', maxHeight: 210, overflowY: 'auto',
+                }}>
+                  {filteredAgentClients.map((c) => (
+                    <button
+                      key={c.id}
+                      type="button"
+                      onMouseDown={(e) => { e.preventDefault(); pickAgentClient(c) }}
+                      style={{
+                        width: '100%', textAlign: 'left', padding: '9px 12px', border: 'none',
+                        borderBottom: '1px solid var(--border)', background: 'transparent',
+                        cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8,
+                      }}
+                    >
+                      <div style={{ minWidth: 0 }}>
+                        <div style={{ fontSize: 12.5, fontWeight: 600, color: 'var(--text-1)' }}>{c.nombre}</div>
+                        <div style={{ fontSize: 11, color: 'var(--text-3)' }}>{c.slug}{c.email ? ` · ${c.email}` : ''}</div>
+                      </div>
+                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: 10, fontWeight: 600, padding: '2px 7px', borderRadius: 99, background: 'rgba(34,197,94,0.14)', color: '#4ade80' }}>
+                        <Bot size={11} /> Agents
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
 
           <Field label="Nombre de la empresa" required>
             <input

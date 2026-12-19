@@ -75,6 +75,7 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::patch('/system/config',            [SystemConfigController::class, 'update']);
     Route::post('/system/tokens/rotate',      [SystemConfigController::class, 'rotateBridgeToken']);
     Route::post('/system/test-bridge',        [SystemConfigController::class, 'testAgentBridge']);
+    Route::get('/system/agent-clients',       [SystemConfigController::class, 'agentClients']);
     Route::post('/system/admins',             [SystemConfigController::class, 'createAdmin']);
     Route::delete('/system/admins/{id}',      [SystemConfigController::class, 'deleteAdmin']);
 });

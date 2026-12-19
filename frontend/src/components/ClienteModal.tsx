@@ -1,8 +1,21 @@
 import { useState, useEffect, useRef } from 'react'
-import { X, Loader2, Copy, CheckCircle, ExternalLink, ShieldCheck } from 'lucide-react'
+import { X, Loader2, Copy, CheckCircle, ExternalLink, ShieldCheck, Bot, Search } from 'lucide-react'
 import api from '@/api/client'
 import type { Suite, Cliente } from '@/types'
 import { getPortalUrl } from '@/utils/portal'
+
+interface AgentClientSuggestion {
+  id: number
+  nombre: string
+  name?: string | null
+  company_name?: string | null
+  slug: string
+  email?: string | null
+  phone?: string | null
+  plan?: string | null
+  agents_count?: number
+  source: string
+}
 
 interface Props {
   open: boolean
@@ -16,6 +29,10 @@ export default function ClienteModal({ open, onClose, onCreated }: Props) {
   const [error, setError]       = useState<string | null>(null)
   const [created, setCreated]   = useState<Cliente | null>(null)
   const [copied, setCopied]     = useState(false)
+  const [agentClients, setAgentClients] = useState<AgentClientSuggestion[]>([])
+  const [searchSister, setSearchSister] = useState('')
+  const [showDropdown, setShowDropdown] = useState(false)
+  const [linkedFrom, setLinkedFrom]     = useState<string | null>(null)
   const firstRef                = useRef<HTMLInputElement>(null)
 
   const [form, setForm] = useState({
@@ -36,6 +53,12 @@ export default function ClienteModal({ open, onClose, onCreated }: Props) {
       setError(null)
       setCreated(null)
       setCopied(false)
+      setSearchSister('')
+      setShowDropdown(false)
+      setLinkedFrom(null)
+      api.get<{ clients: AgentClientSuggestion[] }>('/system/agent-clients')
+        .then((r) => setAgentClients(r.data?.clients ?? []))
+        .catch(() => setAgentClients([]))
       setTimeout(() => firstRef.current?.focus(), 60)
     }
   }, [open])
@@ -52,6 +75,30 @@ export default function ClienteModal({ open, onClose, onCreated }: Props) {
 
   const handleNombre = (v: string) =>
     setForm((f) => ({ ...f, nombre: v, slug: slugify(v) }))
+
+  const filteredAgentClients = agentClients.filter((c) => {
+    const q = searchSister.trim().toLowerCase()
+    if (!q) return true
+    return (
+      (c.nombre || '').toLowerCase().includes(q) ||
+      (c.slug || '').toLowerCase().includes(q) ||
+      (c.email || '').toLowerCase().includes(q)
+    )
+  }).slice(0, 6)
+
+  const pickAgentClient = (c: AgentClientSuggestion) => {
+    const validPlan = (c.plan === 'pro' || c.plan === 'enterprise' ? c.plan : 'starter') as 'starter' | 'pro' | 'enterprise'
+    setForm((f) => ({
+      ...f,
+      nombre: c.nombre || c.name || '',
+      slug:   c.slug || slugify(c.nombre || c.name || ''),
+      email:  c.email || '',
+      plan:   validPlan,
+    }))
+    setLinkedFrom(c.nombre || c.name || c.slug)
+    setSearchSister('')
+    setShowDropdown(false)
+  }
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -186,6 +233,70 @@ export default function ClienteModal({ open, onClose, onCreated }: Props) {
         ) : (
         /* Form */
         <form onSubmit={handleSubmit} style={{ padding: '18px 22px 22px', display: 'flex', flexDirection: 'column', gap: 14 }}>
+
+          {/* Sister-system autocomplete: Agent Manager */}
+          {agentClients.length > 0 && (
+            <div style={{ position: 'relative' }}>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 5 }}>
+                <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: 11, fontWeight: 600, color: '#22c55e' }}>
+                  <Bot size={13} /> Importar desde Agent Manager
+                </span>
+                {linkedFrom && (
+                  <span style={{ fontSize: 10, padding: '2px 7px', borderRadius: 99, background: 'rgba(34,197,94,0.14)', color: '#4ade80', fontWeight: 600 }}>
+                    Vinculado: {linkedFrom}
+                  </span>
+                )}
+              </div>
+              <div style={{ position: 'relative' }}>
+                <Search size={13} style={{ position: 'absolute', left: 10, top: '50%', transform: 'translateY(-50%)', color: 'var(--text-3)' }} />
+                <input
+                  className="input"
+                  style={{ paddingLeft: 30, fontSize: 12 }}
+                  value={searchSister}
+                  onFocus={() => setShowDropdown(true)}
+                  onBlur={() => setTimeout(() => setShowDropdown(false), 160)}
+                  onChange={(e) => { setSearchSister(e.target.value); setShowDropdown(true) }}
+                  placeholder={`Buscar entre ${agentClients.length} cliente(s) de Agent Manager...`}
+                />
+              </div>
+              {showDropdown && filteredAgentClients.length > 0 && (
+                <div style={{
+                  position: 'absolute', left: 0, right: 0, top: '100%', marginTop: 4, zIndex: 30,
+                  background: 'var(--surface)', border: '1px solid var(--border-2)', borderRadius: 10,
+                  boxShadow: '0 14px 32px rgba(0,0,0,0.45)', maxHeight: 210, overflowY: 'auto',
+                }}>
+                  {filteredAgentClients.map((c) => (
+                    <button
+                      key={c.id}
+                      type="button"
+                      onMouseDown={(e) => { e.preventDefault(); pickAgentClient(c) }}
+                      style={{
+                        width: '100%', textAlign: 'left', padding: '9px 12px', border: 'none',
+                        borderBottom: '1px solid var(--border)', background: 'transparent',
+                        cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8,
+                      }}
+                    >
+                      <div style={{ minWidth: 0 }}>
+                        <div style={{ fontSize: 12.5, fontWeight: 600, color: 'var(--text-1)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                          {c.nombre}
+                        </div>
+                        <div style={{ fontSize: 11, color: 'var(--text-3)' }}>
+                          {c.slug}{c.email ? ` · ${c.email}` : ''}
+                        </div>
+                      </div>
+                      <span style={{
+                        display: 'inline-flex', alignItems: 'center', gap: 4, flexShrink: 0,
+                        fontSize: 10, fontWeight: 600, padding: '2px 7px', borderRadius: 99,
+                        background: 'rgba(34,197,94,0.14)', color: '#4ade80',
+                      }}>
+                        <Bot size={11} /> Agents
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
 
           <FormField id="cm-nombre" label="Nombre de la empresa" required>
             <input
