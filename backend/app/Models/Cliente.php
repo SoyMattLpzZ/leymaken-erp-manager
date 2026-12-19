@@ -28,6 +28,13 @@ class Cliente extends Model
         return $this->belongsTo(Suite::class);
     }
 
+    public function suites(): BelongsToMany
+    {
+        return $this->belongsToMany(Suite::class, 'cliente_suite')
+            ->withPivot(['is_primary'])
+            ->withTimestamps();
+    }
+
     public function apiKeys(): HasMany
     {
         return $this->hasMany(ApiKey::class);

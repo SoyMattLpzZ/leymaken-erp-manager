@@ -13,7 +13,7 @@ class ClienteController extends Controller
     public function index()
     {
         return response()->json(
-            Cliente::with('suite')->orderBy('nombre')->get()
+            Cliente::with(['suite', 'suites:id,slug,nombre,color,badge_class'])->orderBy('nombre')->get()
         );
     }
 
@@ -26,30 +26,51 @@ class ClienteController extends Controller
         }
 
         $data = $request->validate([
-            'nombre'   => 'required|string|max:255',
-            'slug'     => ['required', 'string', 'max:100', 'regex:/^[a-z0-9]+(?:-[a-z0-9]+)*$/', 'unique:clientes,slug'],
-            'email'    => 'nullable|email|max:255',
-            'plan'     => 'required|in:starter,pro,enterprise',
-            'suite_id' => 'nullable|exists:suites,id',
+            'nombre'      => 'required|string|max:255',
+            'slug'        => ['required', 'string', 'max:100', 'regex:/^[a-z0-9]+(?:-[a-z0-9]+)*$/', 'unique:clientes,slug'],
+            'email'       => 'nullable|email|max:255',
+            'plan'        => 'required|in:starter,pro,enterprise',
+            'suite_id'    => 'nullable|exists:suites,id',
+            'suite_ids'   => 'nullable|array',
+            'suite_ids.*' => 'integer|exists:suites,id',
         ]);
 
+        $suiteIds = collect($data['suite_ids'] ?? [])->map(fn($v) => (int) $v)->unique()->values();
+        if (!empty($data['suite_id']) && !$suiteIds->contains((int) $data['suite_id'])) {
+            $suiteIds->prepend((int) $data['suite_id']);
+        }
+        $primarySuiteId = !empty($data['suite_id'])
+            ? (int) $data['suite_id']
+            : ($suiteIds->first() ?: null);
+
+        $data['suite_id'] = $primarySuiteId;
+        unset($data['suite_ids']);
         $data['status']  = 'trial';
         $data['db_name'] = 'erp_' . $data['slug'];
 
         $cliente = Cliente::create($data);
-        $cliente->load('suite');
+
+        if ($suiteIds->isNotEmpty()) {
+            $syncPayload = [];
+            foreach ($suiteIds as $sid) {
+                $syncPayload[$sid] = ['is_primary' => $sid === $primarySuiteId];
+            }
+            $cliente->suites()->sync($syncPayload);
+        }
+
+        $cliente->load(['suite', 'suites:id,slug,nombre,color,badge_class']);
 
         app(TenantProvisioner::class)->provisionTempAdmin($cliente);
 
         return response()->json(
-            $cliente->fresh()->load('suite'),
+            $cliente->fresh()->load(['suite', 'suites:id,slug,nombre,color,badge_class']),
             201
         );
     }
 
     public function show(int $id)
     {
-        $cliente = Cliente::with('suite')->findOrFail($id);
+        $cliente = Cliente::with(['suite', 'suites:id,slug,nombre,color,badge_class'])->findOrFail($id);
         app(TenantProvisioner::class)->attachLiveTenantAccess($cliente);
 
         return response()->json($cliente);
@@ -65,11 +86,37 @@ class ClienteController extends Controller
             'plan'        => 'sometimes|in:starter,pro,enterprise',
             'status'      => 'sometimes|in:activo,trial,config,suspendido',
             'suite_id'    => 'sometimes|nullable|exists:suites,id',
+            'suite_ids'   => 'sometimes|array',
+            'suite_ids.*' => 'integer|exists:suites,id',
             'api_enabled' => 'sometimes|boolean',
         ]);
 
+        $hasSuiteIds = array_key_exists('suite_ids', $data);
+        $suiteIds    = $hasSuiteIds
+            ? collect($data['suite_ids'])->map(fn($v) => (int) $v)->unique()->values()
+            : null;
+        unset($data['suite_ids']);
+
+        if ($hasSuiteIds) {
+            $primarySuiteId = array_key_exists('suite_id', $data) && $data['suite_id']
+                ? (int) $data['suite_id']
+                : ($suiteIds->contains($cliente->suite_id) ? $cliente->suite_id : ($suiteIds->first() ?: null));
+            $data['suite_id'] = $primarySuiteId;
+        }
+
         $cliente->update($data);
-        $cliente->load('suite');
+
+        if ($hasSuiteIds) {
+            $syncPayload = [];
+            foreach ($suiteIds as $sid) {
+                $syncPayload[$sid] = ['is_primary' => $sid === $cliente->suite_id];
+            }
+            $cliente->suites()->sync($syncPayload);
+        } elseif (array_key_exists('suite_id', $data) && $data['suite_id']) {
+            $cliente->suites()->syncWithoutDetaching([(int) $data['suite_id'] => ['is_primary' => true]]);
+        }
+
+        $cliente->load(['suite', 'suites:id,slug,nombre,color,badge_class']);
 
         app(TenantProvisioner::class)->syncCompany($cliente);
 

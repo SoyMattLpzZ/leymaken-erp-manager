@@ -36,11 +36,11 @@ export default function ClienteModal({ open, onClose, onCreated }: Props) {
   const firstRef                = useRef<HTMLInputElement>(null)
 
   const [form, setForm] = useState({
-    nombre:   '',
-    slug:     '',
-    email:    '',
-    plan:     'starter' as 'starter' | 'pro' | 'enterprise',
-    suite_id: '' as string,
+    nombre:    '',
+    slug:      '',
+    email:     '',
+    plan:      'starter' as 'starter' | 'pro' | 'enterprise',
+    suite_ids: [] as number[],
   })
 
   useEffect(() => {
@@ -49,7 +49,7 @@ export default function ClienteModal({ open, onClose, onCreated }: Props) {
 
   useEffect(() => {
     if (open) {
-      setForm({ nombre: '', slug: '', email: '', plan: 'starter', suite_id: '' })
+      setForm({ nombre: '', slug: '', email: '', plan: 'starter', suite_ids: [] })
       setError(null)
       setCreated(null)
       setCopied(false)
@@ -106,11 +106,12 @@ export default function ClienteModal({ open, onClose, onCreated }: Props) {
     setSaving(true)
     try {
       const { data } = await api.post('/clientes', {
-        nombre:   form.nombre,
-        slug:     form.slug,
-        email:    form.email || null,
-        plan:     form.plan,
-        suite_id: form.suite_id !== '' ? Number(form.suite_id) : null,
+        nombre:    form.nombre,
+        slug:      form.slug,
+        email:     form.email || null,
+        plan:      form.plan,
+        suite_id:  form.suite_ids[0] ?? null,
+        suite_ids: form.suite_ids,
       })
       setCreated(data)
     } catch (err: unknown) {
@@ -334,34 +335,51 @@ export default function ClienteModal({ open, onClose, onCreated }: Props) {
             />
           </FormField>
 
-          <div className="two-col-grid" style={{ gap: 10 }}>
-            <FormField id="cm-suite" label="Suite ERP">
-              <select
-                id="cm-suite"
-                className="input"
-                value={form.suite_id}
-                onChange={(e) => setForm((f) => ({ ...f, suite_id: e.target.value }))}
-              >
-                <option value="">Sin asignar</option>
-                {suites.map((s) => (
-                  <option key={s.id} value={s.id}>{s.nombre}</option>
-                ))}
-              </select>
-            </FormField>
+          <FormField id="cm-suites" label="Suites ERP (puedes elegir varias)">
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+              {suites.map((s) => {
+                const selected = form.suite_ids.includes(s.id)
+                return (
+                  <button
+                    key={s.id}
+                    type="button"
+                    onClick={() =>
+                      setForm((f) => ({
+                        ...f,
+                        suite_ids: selected
+                          ? f.suite_ids.filter((id) => id !== s.id)
+                          : [...f.suite_ids, s.id],
+                      }))
+                    }
+                    style={{
+                      display: 'inline-flex', alignItems: 'center', gap: 6,
+                      padding: '5px 10px', borderRadius: 99, fontSize: 12, fontWeight: 500,
+                      cursor: 'pointer', transition: 'all 0.12s',
+                      border: `1px solid ${selected ? (s.color || 'var(--accent)') : 'var(--border-2)'}`,
+                      background: selected ? 'rgba(34,197,94,0.14)' : 'transparent',
+                      color: selected ? 'var(--text-1)' : 'var(--text-3)',
+                    }}
+                  >
+                    <span style={{ width: 6, height: 6, borderRadius: '50%', background: selected ? (s.color || '#22c55e') : 'var(--text-3)' }} />
+                    {s.nombre}
+                  </button>
+                )
+              })}
+            </div>
+          </FormField>
 
-            <FormField id="cm-plan" label="Plan">
-              <select
-                id="cm-plan"
-                className="input"
-                value={form.plan}
-                onChange={(e) => setForm((f) => ({ ...f, plan: e.target.value as typeof form.plan }))}
-              >
-                <option value="starter">Starter</option>
-                <option value="pro">Pro</option>
-                <option value="enterprise">Enterprise</option>
-              </select>
-            </FormField>
-          </div>
+          <FormField id="cm-plan" label="Plan">
+            <select
+              id="cm-plan"
+              className="input"
+              value={form.plan}
+              onChange={(e) => setForm((f) => ({ ...f, plan: e.target.value as typeof form.plan }))}
+            >
+              <option value="starter">Starter</option>
+              <option value="pro">Pro</option>
+              <option value="enterprise">Enterprise</option>
+            </select>
+          </FormField>
 
           {error && (
             <div style={{ background: 'rgba(255,69,58,0.08)', border: '1px solid rgba(255,69,58,0.2)', borderRadius: 10, padding: '9px 14px', fontSize: 12, color: '#ff453a' }}>

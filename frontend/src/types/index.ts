@@ -68,6 +68,7 @@ export interface Cliente {
   plan: ClientePlan
   status: ClienteStatus
   suite: Suite | null
+  suites?: Pick<Suite, 'id' | 'slug' | 'nombre' | 'color' | 'badge_class'>[]
   suite_id: number | null
   db_name: string | null
   api_enabled: boolean
