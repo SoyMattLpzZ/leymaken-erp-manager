@@ -22,15 +22,29 @@ const SUITE_META: Record<string, { badge: string; accent: string }> = {
 }
 
 const ORIGIN_LABELS: Record<string, string> = {
-  core:         'Core',
-  commerce:     'Commerce',
-  ecommerce:    'eCommerce',
-  construccion: 'Construcción',
-  agrimensura:  'Agrimensura',
-  prestamos:    'Préstamos',
-  gerencia:     'Gerencia',
-  booking:      'Booking',
-  addon:        'Add-ons transversales',
+  core:               'Core',
+  addon_web:          'Add-ons · Web & Storefront',
+  addon_ai:           'Add-ons · Agentes IA & Notificaciones',
+  addon_infra:        'Add-ons · Fiscal & Infraestructura',
+  addon_inmobiliaria: 'Add-ons · Inmobiliaria',
+  commerce:           'Commerce',
+  gerencia:           'Gerencia',
+  booking:            'Booking',
+  construccion:       'Construcción',
+  agrimensura:        'Agrimensura',
+  prestamos:          'Préstamos',
+  ecommerce:          'eCommerce',
+  addon:              'Add-ons transversales',
+}
+
+const ORIGIN_ORDER = Object.keys(ORIGIN_LABELS)
+
+function sortOriginEntries<T>(entries: [string, T][]): [string, T][] {
+  return [...entries].sort(([a], [b]) => {
+    const ia = ORIGIN_ORDER.indexOf(a)
+    const ib = ORIGIN_ORDER.indexOf(b)
+    return (ia === -1 ? 999 : ia) - (ib === -1 ? 999 : ib)
+  })
 }
 
 interface ApiKeyRow {
@@ -587,7 +601,7 @@ export default function Suites() {
           {/* Modules grouped by origin */}
           {selectedSuite && (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-              {Object.entries(groupedModules).map(([origin, list]) => (
+              {sortOriginEntries(Object.entries(groupedModules)).map(([origin, list]) => (
                 <div key={origin} className="card">
                   <div style={{ fontSize: 11, fontWeight: 600, letterSpacing: 0.5, textTransform: 'uppercase', color: 'var(--text-3)', marginBottom: 10 }}>
                     {ORIGIN_LABELS[origin] ?? origin}
@@ -705,7 +719,7 @@ export default function Suites() {
                   </span>
                 </div>
 
-                {Object.entries(
+                {sortOriginEntries(Object.entries(
                   clienteModules
                     .filter((m) => !m.in_suite)
                     .reduce<Record<string, ClienteModuleItem[]>>((acc, m) => {
@@ -714,7 +728,7 @@ export default function Suites() {
                       acc[k].push(m)
                       return acc
                     }, {})
-                ).map(([origin, list]) => (
+                )).map(([origin, list]) => (
                   <div key={origin}>
                     <div style={{ fontSize: 10, fontWeight: 600, letterSpacing: 0.5, textTransform: 'uppercase', color: 'var(--text-3)', marginBottom: 8 }}>
                       {ORIGIN_LABELS[origin] ?? origin}
