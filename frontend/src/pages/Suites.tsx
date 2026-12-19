@@ -234,6 +234,29 @@ export default function Suites() {
     }
   }
 
+  const toggleClienteSection = async (list: ClienteModuleItem[]) => {
+    if (!selectedClienteId || list.length === 0) return
+    const allEnabled = list.every((m) => m.enabled)
+    const sectionIds = new Set(list.map((m) => m.id))
+    const currentEnabled = clienteModules.filter((m) => m.enabled).map((m) => m.id)
+    const nextIds = allEnabled
+      ? currentEnabled.filter((id) => !sectionIds.has(id))
+      : Array.from(new Set([...currentEnabled, ...list.map((m) => m.id)]))
+
+    setSavingCliMods(true)
+    setError(null)
+    try {
+      const { data } = await api.patch(`/clientes/${selectedClienteId}/modules`, {
+        enabled_module_ids: nextIds,
+      })
+      setClienteModules(data.modules ?? [])
+    } catch {
+      setError('No se pudo guardar la asignación de módulos.')
+    } finally {
+      setSavingCliMods(false)
+    }
+  }
+
   // ── API Keys modal ────────────────────────────────────────────────────────
   const openKeysModal = async (cliente: Cliente) => {
     setKeysModal({ cliente, keys: [], loading: true, newKey: null, generating: false, error: null })
@@ -661,11 +684,16 @@ export default function Suites() {
               onChange={(e) => setSelectedClienteId(e.target.value)}
             >
               {clientes.length === 0 && <option value="">Sin empresas ni demos registradas</option>}
-              {clientes.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.nombre} {c.is_demo ? '(DEMO)' : ''} — {c.suite?.nombre ?? 'Sin suite'}
-                </option>
-              ))}
+              {clientes.map((c) => {
+                const suiteNames = (c.suites && c.suites.length > 0)
+                  ? c.suites.map((s) => s.nombre).join(' + ')
+                  : (c.suite?.nombre ?? 'Sin suite')
+                return (
+                  <option key={c.id} value={c.id}>
+                    {c.nombre} {c.is_demo ? '(DEMO)' : ''} — {suiteNames}
+                  </option>
+                )
+              })}
             </select>
           </div>
 
@@ -728,10 +756,26 @@ export default function Suites() {
                       acc[k].push(m)
                       return acc
                     }, {})
-                )).map(([origin, list]) => (
+                )).map(([origin, list]) => {
+                  const allSelected = list.every((m) => m.enabled)
+                  return (
                   <div key={origin}>
-                    <div style={{ fontSize: 10, fontWeight: 600, letterSpacing: 0.5, textTransform: 'uppercase', color: 'var(--text-3)', marginBottom: 8 }}>
-                      {ORIGIN_LABELS[origin] ?? origin}
+                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 }}>
+                      <div style={{ fontSize: 10, fontWeight: 600, letterSpacing: 0.5, textTransform: 'uppercase', color: 'var(--text-3)' }}>
+                        {ORIGIN_LABELS[origin] ?? origin}
+                      </div>
+                      <button
+                        type="button"
+                        disabled={savingCliMods}
+                        onClick={() => toggleClienteSection(list)}
+                        style={{
+                          background: 'transparent', border: 'none', padding: '2px 6px', borderRadius: 6,
+                          fontSize: 11, fontWeight: 600, cursor: savingCliMods ? 'wait' : 'pointer',
+                          color: allSelected ? 'var(--text-3)' : '#8b5cf6',
+                        }}
+                      >
+                        {allSelected ? 'Quitar todos' : 'Seleccionar todos'}
+                      </button>
                     </div>
                     <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
                       {list.map((m) => (
@@ -755,7 +799,8 @@ export default function Suites() {
                       ))}
                     </div>
                   </div>
-                ))}
+                  )
+                })}
               </div>
             </>
           )}
