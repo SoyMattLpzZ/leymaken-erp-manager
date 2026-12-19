@@ -7,6 +7,7 @@ use App\Models\Cliente;
 use App\Models\Module;
 use App\Services\TenantProvisioner;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 class ClienteController extends Controller
 {
