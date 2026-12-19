@@ -80,8 +80,15 @@ class ClienteController extends Controller
     {
         $cliente = Cliente::findOrFail($id);
 
+        if ($request->has('slug')) {
+            $request->merge([
+                'slug' => strtolower(trim((string) $request->input('slug'))),
+            ]);
+        }
+
         $data = $request->validate([
             'nombre'       => 'sometimes|string|max:255',
+            'slug'         => ['sometimes', 'string', 'max:100', 'regex:/^[a-z0-9]+(?:-[a-z0-9]+)*$/', 'unique:clientes,slug,' . $cliente->id],
             'razon_social' => 'sometimes|nullable|string|max:255',
             'rnc'          => 'sometimes|nullable|string|max:50',
             'email'        => 'sometimes|nullable|email',

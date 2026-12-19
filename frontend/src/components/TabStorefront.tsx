@@ -4,7 +4,7 @@ import api from '@/api/client'
 import type { ClienteStorefront, StorefrontTemplateSlug } from '@/types'
 
 const TEMPLATES: { value: StorefrontTemplateSlug; label: string; desc: string }[] = [
-  { value: 'ecommerce',     label: 'eCommerce Genérico', desc: 'Catálogo, carrito, checkout, rifas y pedidos' },
+  { value: 'ecommerce',     label: 'Tienda Online',      desc: 'Catálogo, carrito, checkout, rifas y pedidos' },
   { value: 'tours-booking', label: 'Tours & Booking',    desc: 'Catálogo de experiencias y formulario de reservas' },
   { value: 'real-estate',   label: 'Inmobiliaria',       desc: 'Propiedades en venta/alquiler y fichas técnicas' },
   { value: 'portfolio',     label: 'Corporativa / Web',  desc: 'Landing informativa, servicios y portafolio' },

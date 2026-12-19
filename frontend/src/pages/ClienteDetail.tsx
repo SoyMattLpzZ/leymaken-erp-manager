@@ -244,6 +244,7 @@ function TabGeneral({ cliente, suites, deleting, initialEditing = false, onUpdat
 
   const [form, setForm] = useState({
     nombre:       cliente.nombre,
+    slug:         cliente.slug,
     razon_social: cliente.razon_social ?? '',
     rnc:          cliente.rnc ?? '',
     email:        cliente.email ?? '',
@@ -260,6 +261,7 @@ function TabGeneral({ cliente, suites, deleting, initialEditing = false, onUpdat
       : (cliente.suite_id ? [cliente.suite_id] : [])
     setForm({
       nombre:       cliente.nombre,
+      slug:         cliente.slug,
       razon_social: cliente.razon_social ?? '',
       rnc:          cliente.rnc ?? '',
       email:        cliente.email ?? '',
@@ -280,6 +282,7 @@ function TabGeneral({ cliente, suites, deleting, initialEditing = false, onUpdat
     try {
       const { data } = await api.patch(`/clientes/${cliente.id}`, {
         nombre:       form.nombre,
+        slug:         form.slug,
         razon_social: form.razon_social || null,
         rnc:          form.rnc || null,
         email:        form.email || null,
@@ -307,6 +310,18 @@ function TabGeneral({ cliente, suites, deleting, initialEditing = false, onUpdat
           <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
             <label htmlFor="ed-nombre" style={{ fontSize: 10, fontWeight: 600, letterSpacing: 0.4, textTransform: 'uppercase', color: 'var(--text-2)' }}>Nombre de marca</label>
             <input id="ed-nombre" className="input" value={form.nombre} onChange={(e) => setForm((f) => ({ ...f, nombre: e.target.value }))} required />
+          </div>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
+            <label htmlFor="ed-slug" style={{ fontSize: 10, fontWeight: 600, letterSpacing: 0.4, textTransform: 'uppercase', color: 'var(--text-2)' }}>Slug / Subdominio</label>
+            <input
+              id="ed-slug"
+              className="input"
+              value={form.slug}
+              onChange={(e) => setForm((f) => ({ ...f, slug: e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, '') }))}
+              pattern="[a-z0-9-]+"
+              title="Solo letras minúsculas, números y guiones"
+              required
+            />
           </div>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
             <label htmlFor="ed-razon" style={{ fontSize: 10, fontWeight: 600, letterSpacing: 0.4, textTransform: 'uppercase', color: 'var(--text-2)' }}>Nombre comercial / Razón social</label>
