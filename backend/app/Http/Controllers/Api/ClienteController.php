@@ -153,7 +153,7 @@ class ClienteController extends Controller
             $data['email'] ?? null
         );
 
-        $fresh = $cliente->fresh()->load('suite');
+        $fresh = $cliente->fresh()->load(['suite', 'suites:id,slug,nombre,color,badge_class']);
         app(TenantProvisioner::class)->attachLiveTenantAccess($fresh);
 
         return response()->json($fresh);
@@ -161,15 +161,21 @@ class ClienteController extends Controller
 
     public function modules(int $id)
     {
-        $cliente = Cliente::with(['suite.modules:id,slug', 'moduleOverrides:id,slug'])->findOrFail($id);
+        $cliente = Cliente::with(['suite.modules:id,slug', 'suites.modules:id,slug', 'moduleOverrides:id,slug'])->findOrFail($id);
         $allModules = Module::where('is_active', true)
             ->orderBy('origin_suite_slug')
             ->orderBy('nombre')
             ->get();
 
-        $suiteModuleIds = $cliente->suite
-            ? $cliente->suite->modules->pluck('id')->all()
-            : [];
+        $suiteModuleIds = collect();
+        if ($cliente->suites && $cliente->suites->isNotEmpty()) {
+            foreach ($cliente->suites as $s) {
+                $suiteModuleIds = $suiteModuleIds->merge($s->modules->pluck('id'));
+            }
+        } elseif ($cliente->suite) {
+            $suiteModuleIds = $cliente->suite->modules->pluck('id');
+        }
+        $suiteModuleIds = $suiteModuleIds->unique()->values()->all();
 
         $overrides = $cliente->moduleOverrides->keyBy('id');
 

@@ -141,7 +141,9 @@ export default function ClienteDetail() {
               {cliente.nombre}
             </h1>
             <div style={{ fontSize: 12, color: 'var(--text-3)', marginTop: 3 }}>
-              {getPortalHost(cliente.slug, cliente.suite?.slug)} · {cliente.suite?.nombre ?? 'Sin suite'}
+              {(cliente.suites && cliente.suites.length > 0)
+                ? cliente.suites.map((s) => `${getPortalHost(cliente.slug, s.slug)} (${s.nombre})`).join(' · ')
+                : `${getPortalHost(cliente.slug, cliente.suite?.slug)} · ${cliente.suite?.nombre ?? 'Sin suite'}`}
             </div>
           </div>
           <span className={`badge ${STATUS_BADGE[cliente.status] ?? 'badge-gray'}`} style={{ marginLeft: 'auto' }}>
@@ -446,9 +448,14 @@ function TabGeneral({ cliente, suites, deleting, initialEditing = false, onUpdat
                 type="button"
                 className="btn-ghost"
                 onClick={() => {
-                  const url = getPortalUrl(cliente.slug, cliente.suite?.slug)
+                  const assigned = (cliente.suites && cliente.suites.length > 0)
+                    ? cliente.suites
+                    : (cliente.suite ? [cliente.suite] : [])
+                  const portalsText = assigned.length > 1
+                    ? assigned.map((s) => `Portal ${s.nombre}: ${getPortalUrl(cliente.slug, s.slug)}`).join('\n')
+                    : `Portal: ${getPortalUrl(cliente.slug, cliente.suite?.slug)}`
                   navigator.clipboard.writeText(
-                    `Acceso ERP — ${cliente.nombre}\nPortal: ${url}\nUsuario admin: ${cliente.admin_email}\nClave temporal: ${cliente.admin_temp_password}`
+                    `Acceso ERP — ${cliente.nombre}\n${portalsText}\nUsuario admin: ${cliente.admin_email}\nClave temporal: ${cliente.admin_temp_password}`
                   )
                   setCopied(true)
                   setTimeout(() => setCopied(false), 2000)
@@ -457,15 +464,21 @@ function TabGeneral({ cliente, suites, deleting, initialEditing = false, onUpdat
                 {copied ? <><CheckCircle size={11} style={{ color: '#22c55e' }} /> Copiado</> : <><Copy size={11} /> Copiar acceso</>}
               </button>
             )}
-            <a
-              href={getPortalUrl(cliente.slug, cliente.suite?.slug)}
-              target="_blank"
-              rel="noreferrer"
-              className="btn-ghost"
-              style={{ color: 'var(--accent)', borderColor: 'rgba(5,150,105,0.35)' }}
-            >
-              <ExternalLink size={11} /> Abrir portal
-            </a>
+            {((cliente.suites && cliente.suites.length > 0)
+              ? cliente.suites
+              : (cliente.suite ? [cliente.suite] : [{ id: 0, slug: '', nombre: 'portal', color: '' }])
+            ).map((s) => (
+              <a
+                key={s.id || s.slug}
+                href={getPortalUrl(cliente.slug, s.slug || undefined)}
+                target="_blank"
+                rel="noreferrer"
+                className="btn-ghost"
+                style={{ color: 'var(--accent)', borderColor: 'rgba(5,150,105,0.35)' }}
+              >
+                <ExternalLink size={11} /> Abrir {s.nombre}
+              </a>
+            ))}
             <button type="button" className="btn-secondary" onClick={handleResetAdmin} disabled={resetting}>
               <RefreshCw size={11} style={resetting ? { animation: 'spin 1s linear infinite' } : undefined} />
               {cliente.admin_email ? 'Resetear clave' : 'Crear admin temporal'}
