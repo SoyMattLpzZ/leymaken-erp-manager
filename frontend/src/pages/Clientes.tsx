@@ -70,19 +70,27 @@ export default function Clientes() {
 
   useEffect(() => { load() }, [load, refreshTick])
 
+  const getClienteSuites = (c: Cliente) =>
+    (c.suites && c.suites.length > 0) ? c.suites : (c.suite ? [c.suite] : [])
+
   const filtered = clientes.filter((c) => {
     const q = search.toLowerCase()
+    const cSuites = getClienteSuites(c)
     const matchText = !q ||
       c.nombre.toLowerCase().includes(q) ||
       c.slug.toLowerCase().includes(q) ||
       (c.email?.toLowerCase().includes(q) ?? false) ||
-      (c.suite?.nombre.toLowerCase().includes(q) ?? false)
-    const matchSuite  = !suiteFilter || (suiteFilter === 'none' ? !c.suite : c.suite?.slug === suiteFilter)
+      cSuites.some((s) => s.nombre.toLowerCase().includes(q))
+    const matchSuite  = !suiteFilter || (suiteFilter === 'none' ? cSuites.length === 0 : cSuites.some((s) => s.slug === suiteFilter))
     const matchStatus = !statusFilter || c.status === statusFilter
     return matchText && matchSuite && matchStatus
   })
 
-  const enabledSuites = filtered.filter((c) => Boolean(c.suite))
+  const enabledSuites = filtered.flatMap((c) =>
+    getClienteSuites(c)
+      .filter((s) => !suiteFilter || suiteFilter === 'none' || s.slug === suiteFilter)
+      .map((s) => ({ cliente: c, suite: s }))
+  )
   const hasFilters = Boolean(search || suiteFilter || statusFilter)
 
   return (
@@ -205,17 +213,17 @@ export default function Clientes() {
                     </tr>
                   </thead>
                   <tbody>
-                    {enabledSuites.map((c) => (
+                    {enabledSuites.map(({ cliente: c, suite: s }) => (
                       <tr
-                        key={`suite-${c.id}`}
+                        key={`suite-${c.id}-${s.id}`}
                         className="table-row"
                         style={{ cursor: 'pointer' }}
                         onClick={() => navigate(`/clientes/${c.id}`)}
                       >
                         <td style={{ padding: '12px 20px' }}>
                           <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                            <span className={`badge ${SUITE_BADGE[c.suite!.slug] ?? 'badge-gray'}`}>
-                              {c.suite!.nombre}
+                            <span className={`badge ${SUITE_BADGE[s.slug] ?? 'badge-gray'}`}>
+                              {s.nombre}
                             </span>
                             {c.is_demo && (
                               <span className="badge badge-violet" style={{ fontSize: 9.5, padding: '1px 6px' }}>
@@ -229,7 +237,7 @@ export default function Clientes() {
                           <div style={{ fontSize: 11, color: 'var(--text-3)', textTransform: 'capitalize' }}>Plan {c.plan}</div>
                         </td>
                         <td style={{ padding: '12px 20px', color: 'var(--text-2)', fontFamily: 'monospace', fontSize: 12 }}>
-                          {getPortalHost(c.slug, c.suite?.slug)}
+                          {getPortalHost(c.slug, s.slug)}
                         </td>
                         <td style={{ padding: '12px 20px' }}>
                           {c.db_name
@@ -243,11 +251,11 @@ export default function Clientes() {
                         <td style={{ padding: '12px 20px', textAlign: 'right' }} onClick={(e) => e.stopPropagation()}>
                           <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6, justifyContent: 'flex-end' }}>
                             <a
-                              href={getPortalUrl(c.slug, c.suite?.slug)}
+                              href={getPortalUrl(c.slug, s.slug)}
                               target="_blank"
                               rel="noreferrer"
                               className="btn-ghost"
-                              title={`Abrir portal de ${c.suite?.nombre ?? 'ERP'}`}
+                              title={`Abrir portal de ${s.nombre}`}
                               style={{ color: 'var(--accent)', borderColor: 'rgba(34,197,94,0.35)' }}
                             >
                               <ExternalLink size={12} strokeWidth={1.8} />
@@ -376,10 +384,14 @@ export default function Clientes() {
                             {c.slug}
                           </td>
                           <td style={{ padding: '11px 20px' }} onClick={(e) => e.stopPropagation()}>
-                            {c.suite ? (
-                              <span className={`badge ${SUITE_BADGE[c.suite.slug] ?? 'badge-gray'}`}>
-                                {c.suite.nombre}
-                              </span>
+                            {getClienteSuites(c).length > 0 ? (
+                              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 5 }}>
+                                {getClienteSuites(c).map((s) => (
+                                  <span key={s.id} className={`badge ${SUITE_BADGE[s.slug] ?? 'badge-gray'}`}>
+                                    {s.nombre}
+                                  </span>
+                                ))}
+                              </div>
                             ) : (
                               <button
                                 type="button"
