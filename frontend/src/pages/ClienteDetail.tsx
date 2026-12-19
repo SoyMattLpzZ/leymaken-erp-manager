@@ -205,7 +205,13 @@ export default function ClienteDetail() {
           onToggleShow={() => setShowKey(!showKey)}
         />
       )}
-      {tab === 'modulos' && <TabModulos clienteId={cliente.id} suiteNombre={cliente.suite?.nombre} />}
+      {tab === 'modulos' && (
+        <TabModulos
+          clienteId={cliente.id}
+          suites={cliente.suites && cliente.suites.length > 0 ? cliente.suites : (cliente.suite ? [cliente.suite] : [])}
+          primarySuiteId={cliente.suite_id}
+        />
+      )}
       {tab === 'storefront' && <TabStorefront clienteId={cliente.id} clienteNombre={cliente.nombre} />}
       {tab === 'implementaciones' && <TabImplementaciones clienteId={cliente.id} clienteNombre={cliente.nombre} />}
       {tab === 'actividad' && <TabActividad clienteId={parseInt(id!)} />}
@@ -732,20 +738,35 @@ const ORIGIN_LABELS: Record<string, string> = {
 
 const ORIGIN_ORDER = Object.keys(ORIGIN_LABELS)
 
-function TabModulos({ clienteId, suiteNombre }: { clienteId: number; suiteNombre?: string }) {
+function TabModulos({
+  clienteId,
+  suites,
+  primarySuiteId,
+}: {
+  clienteId: number
+  suites: { id: number; slug: string; nombre: string }[]
+  primarySuiteId?: number | null
+}) {
+  const [selectedSuiteId, setSelectedSuiteId] = useState<number | null>(
+    primarySuiteId ?? suites[0]?.id ?? null
+  )
   const [modules, setModules] = useState<ClienteModuleItem[]>([])
   const [loading, setLoading] = useState(true)
   const [saving, setSaving]   = useState(false)
   const [error, setError]     = useState<string | null>(null)
 
+  const activeSuite = suites.find((s) => s.id === selectedSuiteId) ?? suites[0] ?? null
+
   useEffect(() => {
     setLoading(true)
     setError(null)
-    api.get(`/clientes/${clienteId}/modules`)
+    api.get(`/clientes/${clienteId}/modules`, {
+      params: activeSuite ? { suite_id: activeSuite.id } : undefined,
+    })
       .then((r) => setModules(r.data.modules ?? []))
       .catch(() => setError('No se pudieron cargar los módulos de la empresa.'))
       .finally(() => setLoading(false))
-  }, [clienteId])
+  }, [clienteId, activeSuite?.id])
 
   const toggleModule = async (mod: ClienteModuleItem) => {
     const nextIds = mod.enabled
@@ -756,6 +777,7 @@ function TabModulos({ clienteId, suiteNombre }: { clienteId: number; suiteNombre
     setError(null)
     try {
       const { data } = await api.patch(`/clientes/${clienteId}/modules`, {
+        suite_id: activeSuite?.id ?? null,
         enabled_module_ids: nextIds,
       })
       setModules(data.modules ?? [])
@@ -785,6 +807,35 @@ function TabModulos({ clienteId, suiteNombre }: { clienteId: number; suiteNombre
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+      {suites.length > 1 && (
+        <div className="card" style={{ padding: '12px 16px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 10 }}>
+          <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--text-2)' }}>
+            Configurando módulos para la suite:
+          </span>
+          <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+            {suites.map((s) => {
+              const active = s.id === activeSuite?.id
+              return (
+                <button
+                  key={s.id}
+                  type="button"
+                  onClick={() => setSelectedSuiteId(s.id)}
+                  style={{
+                    padding: '6px 14px', borderRadius: 20, fontSize: 12, fontWeight: active ? 600 : 500,
+                    cursor: 'pointer',
+                    background: active ? 'rgba(5,150,105,0.16)' : 'var(--surface-2)',
+                    border: `1px solid ${active ? 'rgba(5,150,105,0.5)' : 'var(--border)'}`,
+                    color: active ? 'var(--accent)' : 'var(--text-2)',
+                  }}
+                >
+                  {s.nombre}
+                </button>
+              )
+            })}
+          </div>
+        </div>
+      )}
+
       {error && (
         <div style={{ background: 'rgba(255,69,58,0.08)', border: '1px solid rgba(255,69,58,0.2)', borderRadius: 10, padding: '10px 14px', fontSize: 12, color: '#ff453a' }}>
           {error}
@@ -796,7 +847,7 @@ function TabModulos({ clienteId, suiteNombre }: { clienteId: number; suiteNombre
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 }}>
           <div>
             <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--text-1)' }}>
-              Incluidos en {suiteNombre ?? 'su suite'}
+              Incluidos en {activeSuite?.nombre ?? 'su suite'}
             </div>
             <div style={{ fontSize: 11, color: 'var(--text-3)', marginTop: 2 }}>
               Activos por defecto en esta suite (puedes desactivar alguno si no lo usa)

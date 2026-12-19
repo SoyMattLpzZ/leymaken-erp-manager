@@ -83,11 +83,27 @@ export default function Suites() {
   })
   const [savingNewMod, setSavingNewMod] = useState(false)
 
-  // Cross-suite client module editor state
-  const [selectedClienteId, setSelectedClienteId] = useState<string>('')
+  // Cross-suite client-suite module editor state (format: "clienteId:suiteId")
+  const [selectedClientSuiteKey, setSelectedClientSuiteKey] = useState<string>('')
   const [clienteModules, setClienteModules]       = useState<ClienteModuleItem[]>([])
   const [loadingCliMods, setLoadingCliMods]       = useState(false)
   const [savingCliMods, setSavingCliMods]         = useState(false)
+
+  const clientSuiteOptions = clientes.flatMap((c) => {
+    const list = (c.suites && c.suites.length > 0) ? c.suites : (c.suite ? [c.suite] : [])
+    return list.map((s) => ({
+      key: `${c.id}:${s.id}`,
+      clienteId: c.id,
+      suiteId: s.id,
+      label: `${c.nombre}${c.is_demo ? ' (DEMO)' : ''} — ${s.nombre}`,
+    }))
+  })
+
+  const parseClientSuiteKey = (key: string): { clienteId: number; suiteId: number } | null => {
+    const [cid, sid] = key.split(':').map(Number)
+    if (!cid || !sid) return null
+    return { clienteId: cid, suiteId: sid }
+  }
 
   // API Keys modal state
   const [keysModal, setKeysModal] = useState<KeysModalState | null>(null)
@@ -105,7 +121,11 @@ export default function Suites() {
           setSelectedSuiteId((prev) => prev ?? s.data[0].id)
         }
         if (c.data.length > 0) {
-          setSelectedClienteId((prev) => prev || String(c.data[0].id))
+          const first = c.data[0]
+          const firstSuiteId = first.suites?.[0]?.id ?? first.suite?.id ?? first.suite_id
+          if (firstSuiteId) {
+            setSelectedClientSuiteKey((prev) => prev || `${first.id}:${firstSuiteId}`)
+          }
         }
       })
       .catch(() => setError('No se pudieron cargar las suites, módulos y clientes.'))
@@ -115,13 +135,14 @@ export default function Suites() {
   useEffect(() => { load() }, [load])
 
   useEffect(() => {
-    if (!selectedClienteId) { setClienteModules([]); return }
+    const parsed = parseClientSuiteKey(selectedClientSuiteKey)
+    if (!parsed) { setClienteModules([]); return }
     setLoadingCliMods(true)
-    api.get(`/clientes/${selectedClienteId}/modules`)
+    api.get(`/clientes/${parsed.clienteId}/modules`, { params: { suite_id: parsed.suiteId } })
       .then((r) => setClienteModules(r.data.modules ?? []))
       .catch(() => setClienteModules([]))
       .finally(() => setLoadingCliMods(false))
-  }, [selectedClienteId])
+  }, [selectedClientSuiteKey])
 
   useEffect(() => {
     if (!keysModal) return
@@ -213,9 +234,10 @@ export default function Suites() {
     }
   }
 
-  // ── Cross-suite client module toggle ──────────────────────────────────────
+  // ── Cross-suite client-suite module toggle ────────────────────────────────
   const toggleClienteModule = async (mod: ClienteModuleItem) => {
-    if (!selectedClienteId) return
+    const parsed = parseClientSuiteKey(selectedClientSuiteKey)
+    if (!parsed) return
     const nextIds = mod.enabled
       ? clienteModules.filter((m) => m.enabled && m.id !== mod.id).map((m) => m.id)
       : [...clienteModules.filter((m) => m.enabled).map((m) => m.id), mod.id]
@@ -223,7 +245,8 @@ export default function Suites() {
     setSavingCliMods(true)
     setError(null)
     try {
-      const { data } = await api.patch(`/clientes/${selectedClienteId}/modules`, {
+      const { data } = await api.patch(`/clientes/${parsed.clienteId}/modules`, {
+        suite_id: parsed.suiteId,
         enabled_module_ids: nextIds,
       })
       setClienteModules(data.modules ?? [])
@@ -235,7 +258,8 @@ export default function Suites() {
   }
 
   const toggleClienteSection = async (list: ClienteModuleItem[]) => {
-    if (!selectedClienteId || list.length === 0) return
+    const parsed = parseClientSuiteKey(selectedClientSuiteKey)
+    if (!parsed || list.length === 0) return
     const allEnabled = list.every((m) => m.enabled)
     const sectionIds = new Set(list.map((m) => m.id))
     const currentEnabled = clienteModules.filter((m) => m.enabled).map((m) => m.id)
@@ -246,7 +270,8 @@ export default function Suites() {
     setSavingCliMods(true)
     setError(null)
     try {
-      const { data } = await api.patch(`/clientes/${selectedClienteId}/modules`, {
+      const { data } = await api.patch(`/clientes/${parsed.clienteId}/modules`, {
+        suite_id: parsed.suiteId,
         enabled_module_ids: nextIds,
       })
       setClienteModules(data.modules ?? [])
@@ -670,30 +695,25 @@ export default function Suites() {
           <div className="card" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 12 }}>
             <div>
               <div style={{ fontSize: 14, fontWeight: 600, color: 'var(--text-1)' }}>
-                Asignación modular por empresa (Cross-suite)
+                Asignación modular por suite (Cross-suite)
               </div>
               <div style={{ fontSize: 12, color: 'var(--text-3)', marginTop: 2 }}>
-                Activa módulos adicionales de otras suites a cualquier cliente o demo
+                Configura de forma independiente los módulos de cada suite habilitada para cada empresa
               </div>
             </div>
             <select
               className="input"
-              aria-label="Seleccionar empresa"
-              style={{ width: 'auto', minWidth: 240 }}
-              value={selectedClienteId}
-              onChange={(e) => setSelectedClienteId(e.target.value)}
+              aria-label="Seleccionar suite de empresa"
+              style={{ width: 'auto', minWidth: 260 }}
+              value={selectedClientSuiteKey}
+              onChange={(e) => setSelectedClientSuiteKey(e.target.value)}
             >
-              {clientes.length === 0 && <option value="">Sin empresas ni demos registradas</option>}
-              {clientes.map((c) => {
-                const suiteNames = (c.suites && c.suites.length > 0)
-                  ? c.suites.map((s) => s.nombre).join(' + ')
-                  : (c.suite?.nombre ?? 'Sin suite')
-                return (
-                  <option key={c.id} value={c.id}>
-                    {c.nombre} {c.is_demo ? '(DEMO)' : ''} — {suiteNames}
-                  </option>
-                )
-              })}
+              {clientSuiteOptions.length === 0 && <option value="">Sin suites activas registradas</option>}
+              {clientSuiteOptions.map((opt) => (
+                <option key={opt.key} value={opt.key}>
+                  {opt.label}
+                </option>
+              ))}
             </select>
           </div>
 
