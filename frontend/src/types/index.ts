@@ -174,6 +174,36 @@ export interface ClienteImplementation {
   updated_at: string
 }
 
+export type StorefrontTemplateSlug =
+  | 'ecommerce'
+  | 'tours-booking'
+  | 'real-estate'
+  | 'portfolio'
+  | 'licorlab'
+
+export interface ClienteStorefront {
+  configured: boolean
+  id?: number
+  cliente_id: number
+  domain: string | null
+  template_slug: StorefrontTemplateSlug
+  company_id: number | null
+  api_base: string | null
+  theme: {
+    name?: string
+    primary?: string
+    font?: string
+    logo_url?: string
+  }
+  integrations: {
+    ga4?: string
+    fb_pixel?: string
+    tiktok_pixel?: string
+    whatsapp_instance?: string
+  }
+  is_active: boolean
+}
+
 export interface AuthUser {
   id: number
   name: string

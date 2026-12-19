@@ -5,8 +5,9 @@ import api from '@/api/client'
 import type { Cliente, ApiKey, ClienteStatus, ClientePlan, Suite, ClienteModuleItem } from '@/types'
 import { getPortalHost, getPortalUrl } from '@/utils/portal'
 import TabImplementaciones from '@/components/TabImplementaciones'
+import TabStorefront from '@/components/TabStorefront'
 
-type Tab = 'general' | 'database' | 'modulos' | 'implementaciones' | 'actividad'
+type Tab = 'general' | 'database' | 'modulos' | 'storefront' | 'implementaciones' | 'actividad'
 
 const STATUS_BADGE: Record<ClienteStatus, string> = {
   activo:     'badge-green',
@@ -110,6 +111,7 @@ export default function ClienteDetail() {
     { id: 'general',          label: 'General' },
     { id: 'database',         label: 'Base de datos' },
     { id: 'modulos',          label: 'Módulos' },
+    { id: 'storefront',       label: 'Sitio Web' },
     { id: 'implementaciones', label: 'Implementaciones' },
     { id: 'actividad',        label: 'Actividad' },
   ]
@@ -202,6 +204,7 @@ export default function ClienteDetail() {
         />
       )}
       {tab === 'modulos' && <TabModulos clienteId={cliente.id} suiteNombre={cliente.suite?.nombre} />}
+      {tab === 'storefront' && <TabStorefront clienteId={cliente.id} clienteNombre={cliente.nombre} />}
       {tab === 'implementaciones' && <TabImplementaciones clienteId={cliente.id} clienteNombre={cliente.nombre} />}
       {tab === 'actividad' && <TabActividad clienteId={parseInt(id!)} />}
 

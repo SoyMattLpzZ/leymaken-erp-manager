@@ -10,6 +10,7 @@ use App\Http\Controllers\Api\ApiKeyController;
 use App\Http\Controllers\Api\ClienteImplementationController;
 use App\Http\Controllers\Api\SupportTicketController;
 use App\Http\Controllers\Api\SystemConfigController;
+use App\Http\Controllers\Api\StorefrontController;
 
 // ── Auth ──────────────────────────────────────────────────────────────────────
 Route::post('/auth/login',  [AuthController::class, 'login'])->middleware('throttle:10,1');
@@ -17,7 +18,8 @@ Route::post('/auth/logout', [AuthController::class, 'logout'])->middleware('auth
 Route::get('/auth/me',      [AuthController::class, 'me'])->middleware('auth:sanctum');
 
 // ── Internal Sister-System Bridge (X-Internal-Secret) ─────────────────────────
-Route::get('/internal/clients', [SystemConfigController::class, 'internalClients']);
+Route::get('/internal/clients',           [SystemConfigController::class, 'internalClients']);
+Route::get('/internal/storefront/tenant', [StorefrontController::class, 'internalTenant']);
 
 // ── Protected ─────────────────────────────────────────────────────────────────
 Route::middleware('auth:sanctum')->group(function () {
@@ -56,6 +58,11 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::patch('/clientes/{id}/implementations/{implId}',       [ClienteImplementationController::class, 'update']);
     Route::delete('/clientes/{id}/implementations/{implId}',      [ClienteImplementationController::class, 'destroy']);
     Route::post('/clientes/{id}/implementations/{implId}/test',   [ClienteImplementationController::class, 'test']);
+
+    // Storefront / Sitio Web per cliente (leymaken-storefront bridge)
+    Route::get('/clientes/{id}/storefront',    [StorefrontController::class, 'show']);
+    Route::put('/clientes/{id}/storefront',    [StorefrontController::class, 'upsert']);
+    Route::delete('/clientes/{id}/storefront', [StorefrontController::class, 'destroy']);
 
     // Support Tickets
     Route::get('/tickets',            [SupportTicketController::class, 'index']);

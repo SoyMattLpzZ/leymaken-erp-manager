@@ -6,6 +6,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 class Cliente extends Model
 {
@@ -42,5 +43,10 @@ class Cliente extends Model
     public function tenantUsers(): HasMany
     {
         return $this->hasMany(TenantUser::class, 'company_id');
+    }
+
+    public function storefront(): HasOne
+    {
+        return $this->hasOne(ClienteStorefront::class);
     }
 }
