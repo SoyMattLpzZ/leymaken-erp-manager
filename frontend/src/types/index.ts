@@ -55,9 +55,10 @@ export interface TenantUserSummary {
   email: string
   role: string
   active: boolean
+  is_first_login?: boolean
   status: string | null
   last_login_at: string | null
-  updated_at: string | null
+  updated_at?: string | null
 }
 
 export interface Cliente {

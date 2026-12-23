@@ -46,6 +46,9 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('/clientes/{id}/modules',    [ClienteController::class, 'modules']);
     Route::patch('/clientes/{id}/modules',  [ClienteController::class, 'syncModules']);
     Route::post('/clientes/{id}/reset-admin', [ClienteController::class, 'resetAdmin']);
+    Route::get('/clientes/{id}/tenant-users',                        [ClienteController::class, 'listTenantUsers']);
+    Route::post('/clientes/{id}/tenant-users/{uid}/reset-password',  [ClienteController::class, 'resetTenantUserPassword']);
+    Route::patch('/clientes/{id}/tenant-users/{uid}/toggle',         [ClienteController::class, 'toggleTenantUser']);
 
     // API Keys per cliente
     Route::get('/clientes/{id}/api-keys',           [ApiKeyController::class, 'index']);

@@ -5,9 +5,12 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Models\Cliente;
 use App\Models\Module;
+use App\Models\TenantUser;
 use App\Services\TenantProvisioner;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Str;
 
 class ClienteController extends Controller
 {
@@ -158,6 +161,51 @@ class ClienteController extends Controller
         app(TenantProvisioner::class)->attachLiveTenantAccess($fresh);
 
         return response()->json($fresh);
+    }
+
+    public function listTenantUsers(int $id)
+    {
+        $cliente = Cliente::findOrFail($id);
+        $users = TenantUser::where('company_id', $cliente->id)
+            ->orderByRaw("CASE WHEN role='admin' THEN 0 ELSE 1 END")
+            ->orderBy('id')
+            ->get(['id', 'name', 'email', 'role', 'active', 'status', 'is_first_login', 'last_login_at', 'created_at']);
+
+        return response()->json($users);
+    }
+
+    public function resetTenantUserPassword(Request $request, int $id, int $uid)
+    {
+        $cliente = Cliente::findOrFail($id);
+        $user = TenantUser::where('company_id', $cliente->id)->findOrFail($uid);
+
+        // Temporal: el ERP le pide poner la suya al entrar.
+        $newPass = Str::password(12, symbols: false);
+        $user->update(['password' => Hash::make($newPass), 'is_first_login' => true]);
+
+        // If this user is the admin, update stored temp password
+        if ($user->email === $cliente->admin_email) {
+            $cliente->update(['admin_temp_password' => $newPass]);
+        }
+
+        return response()->json([
+            'ok'       => true,
+            'email'    => $user->email,
+            'password' => $newPass,
+        ]);
+    }
+
+    public function toggleTenantUser(int $id, int $uid)
+    {
+        $cliente = Cliente::findOrFail($id);
+        $user = TenantUser::where('company_id', $cliente->id)->findOrFail($uid);
+        if ($user->active && $user->role === 'admin'
+            && ! TenantUser::where('company_id', $cliente->id)->where('role', 'admin')->where('active', true)->whereKeyNot($user->id)->exists()) {
+            return response()->json(['message' => 'Es el único administrador con acceso. Si lo quitas, el cliente no podrá entrar a su ERP.'], 422);
+        }
+
+        $user->update(['active' => ! $user->active]);
+        return response()->json(['ok' => true, 'active' => $user->active]);
     }
 
     public function modules(Request $request, int $id)

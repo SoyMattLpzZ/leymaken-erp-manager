@@ -153,79 +153,53 @@ Apple minimalist — mismo que `leymaken-agent-manager` (hermanos visuales).
 
 ---
 
-## Deploy en VPS (Coolify)
+## Deploy en VPS
+
+> **Sin Coolify.** Deploy manual via scripts Python + paramiko. Mismo patrón que `leymaken-agents`.
 
 **Dominio:** `erp-manager.leymaken.com`
-**Puertos:** frontend 8104 (expuesto) · backend nginx+fpm en red interna
+**Containers:** `erp_manager_frontend` (puerto 8111) · `erp_manager_backend` (puerto 8114 interno)
 **DB:** `leymaken_erp_manager` en `leymaken_mysql` (red Docker `leymaken_leymaken`)
+**Nginx VPS:** `/etc/nginx/conf.d/erp-manager.leymaken.com.conf` → proxy a 8111
+**Nginx API VPS:** `/etc/nginx/conf.d/erp-manager-api.leymaken.com.conf` → proxy a 8114
 
-### 1 · Cloudflare DNS
-
-En cloudflare.com → DNS del dominio `leymaken.com`:
-```
-Tipo: A
-Nombre: erp-manager
-IPv4: 217.77.7.129
-Proxy: ON (nube naranja)
-```
-
-### 2 · Crear DB en MySQL del VPS
+### Hot-deploy frontend (el más común)
 
 ```bash
-# Encontrar el container MySQL
-docker exec leymaken_mysql mysql -u root -p -e "
-  CREATE DATABASE IF NOT EXISTS leymaken_erp_manager CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
-  CREATE USER IF NOT EXISTS 'erp_manager'@'%' IDENTIFIED BY 'TU_PASSWORD_AQUI';
-  GRANT ALL PRIVILEGES ON leymaken_erp_manager.* TO 'erp_manager'@'%';
-  FLUSH PRIVILEGES;
-"
+cd leymaken-erp-manager/frontend
+pnpm build
+C:\Users\MattLpzZ\AppData\Local\Python\pythoncore-3.14-64\python.exe scripts/deploy_frontend.py
 ```
 
-### 3 · Generar APP_KEY
+Tiempo: ~10 segundos. El script: pack dist → SSH → docker cp → nginx reload.
+
+### Hot-deploy backend PHP (cambios a controllers/routes)
 
 ```bash
-# En cualquier máquina con PHP:
-php -r "echo 'base64:'.base64_encode(random_bytes(32)).PHP_EOL;"
-# Guardar este valor como APP_KEY en Coolify
+# 1. Editar FILES en scripts/deploy_backend.py para incluir los archivos modificados
+# 2. Correr:
+C:\Users\MattLpzZ\AppData\Local\Python\pythoncore-3.14-64\python.exe scripts/deploy_backend.py
 ```
 
-### 4 · Configurar en Coolify
-
-1. **New Project** → "leymaken-erp-manager"
-2. **New Resource** → "Docker Compose" → GitHub repo `MattLpzZ/leymaken-erp-manager`
-3. **Branch:** main · **Docker Compose:** `docker-compose.yml`
-4. **Environment variables:**
-   ```
-   APP_KEY=base64:XXXX   ← el que generaste arriba
-   DB_USERNAME=erp_manager
-   DB_PASSWORD=TU_PASSWORD_AQUI
-   DB_DATABASE=leymaken_erp_manager
-   ```
-5. **Domain:** `erp-manager.leymaken.com` → Port `8104`
-6. **Deploy**
-
-### 5 · Crear usuario admin (primera vez)
+### Migraciones
 
 ```bash
-# En el container backend
-docker exec -it erp_manager_backend php artisan tinker
->>> \App\Models\User::create(['name'=>'Matt','email'=>'matt@leymaken.com','password'=>bcrypt('TU_PASSWORD_AQUI')])
+docker exec erp_manager_backend php artisan migrate --force
+docker exec erp_manager_backend php artisan optimize:clear
 ```
 
-### Ops habituales
+### Rebuild completo (cuando cambia Dockerfile o docker-compose)
 
 ```bash
-# Ver logs
+# En el VPS via SSH:
+cd /opt/erp-manager   # o el directorio donde está el docker-compose.yml
+git pull
+docker compose up -d --build
+```
+
+### Ver logs
+
+```bash
 docker logs erp_manager_backend -f
 docker logs erp_manager_frontend -f
-
-# Limpiar cache tras cambiar env vars en Coolify
-docker exec erp_manager_backend php artisan optimize:clear
-
-# Migraciones manuales
-docker exec erp_manager_backend php artisan migrate --force
 ```
-
-### Re-deploy tras cambios de código
-
-Push a `main` → Coolify auto-deploya (igual que hub y soymatt-platform).

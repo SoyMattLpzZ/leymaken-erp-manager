@@ -1,13 +1,14 @@
 import { useState, useEffect } from 'react'
 import { useParams, useNavigate, useSearchParams } from 'react-router-dom'
-import { ArrowLeft, Database, Key, Copy, RefreshCw, Eye, EyeOff, Loader2, Plus, Trash2, AlertCircle, Pencil, ShieldCheck, CheckCircle, ExternalLink } from 'lucide-react'
+import { ArrowLeft, Database, Key, Copy, RefreshCw, Eye, EyeOff, Loader2, Plus, Trash2, AlertCircle, Pencil, ShieldCheck, CheckCircle, ExternalLink, Users } from 'lucide-react'
 import api from '@/api/client'
 import type { Cliente, ApiKey, ClienteStatus, ClientePlan, Suite, ClienteModuleItem } from '@/types'
 import { getPortalHost, getPortalUrl } from '@/utils/portal'
 import TabImplementaciones from '@/components/TabImplementaciones'
 import TabStorefront from '@/components/TabStorefront'
+import TabUsuarios from '@/components/TabUsuarios'
 
-type Tab = 'general' | 'database' | 'modulos' | 'storefront' | 'implementaciones' | 'actividad'
+type Tab = 'general' | 'usuarios' | 'database' | 'modulos' | 'storefront' | 'implementaciones' | 'actividad'
 
 const STATUS_BADGE: Record<ClienteStatus, string> = {
   activo:     'badge-green',
@@ -109,6 +110,7 @@ export default function ClienteDetail() {
 
   const TABS: { id: Tab; label: string }[] = [
     { id: 'general',          label: 'General' },
+    { id: 'usuarios',         label: 'Usuarios' },
     { id: 'database',         label: 'Base de datos' },
     { id: 'modulos',          label: 'Módulos' },
     { id: 'storefront',       label: 'Sitio Web' },
@@ -189,6 +191,15 @@ export default function ClienteDetail() {
           initialEditing={initialEdit}
           onUpdated={setCliente}
           onDelete={deleteCliente}
+          onVerUsuarios={() => setTab('usuarios')}
+        />
+      )}
+      {tab === 'usuarios' && (
+        <TabUsuarios
+          clienteId={cliente.id}
+          clienteSlug={cliente.slug}
+          suites={cliente.suites && cliente.suites.length > 0 ? cliente.suites : (cliente.suite ? [cliente.suite] : [])}
+          onUsersUpdated={(u) => setCliente({ ...cliente, tenant_users: u })}
         />
       )}
       {tab === 'database' && (
@@ -220,13 +231,14 @@ export default function ClienteDetail() {
   )
 }
 
-function TabGeneral({ cliente, suites, deleting, initialEditing = false, onUpdated, onDelete }: {
+function TabGeneral({ cliente, suites, deleting, initialEditing = false, onUpdated, onDelete, onVerUsuarios }: {
   cliente: Cliente
   suites: Suite[]
   deleting: boolean
   initialEditing?: boolean
   onUpdated: (c: Cliente) => void
   onDelete: () => void
+  onVerUsuarios: () => void
 }) {
   const [editing, setEditing]     = useState(initialEditing)
   const [saving, setSaving]       = useState(false)
@@ -510,7 +522,7 @@ function TabGeneral({ cliente, suites, deleting, initialEditing = false, onUpdat
                 Clave:
                 {cliente.admin_password_synced === false ? (
                   <span className="badge badge-amber" style={{ fontSize: 10.5, fontFamily: 'inherit' }}>
-                    Cambiada por el usuario (usa Resetear clave)
+                    El usuario ya puso la suya. Mira la pestaña Usuarios
                   </span>
                 ) : (
                   <>
@@ -532,32 +544,9 @@ function TabGeneral({ cliente, suites, deleting, initialEditing = false, onUpdat
             </div>
 
             {cliente.tenant_users && cliente.tenant_users.length > 0 && (
-              <div style={{ paddingTop: 8, borderTop: '1px solid var(--border)', display: 'flex', flexDirection: 'column', gap: 6 }}>
-                <div style={{ fontSize: 10.5, fontWeight: 600, letterSpacing: 0.4, textTransform: 'uppercase', color: 'var(--text-3)' }}>
-                  Usuarios registrados en la suite ({cliente.tenant_users.length})
-                </div>
-                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
-                  {cliente.tenant_users.map((u) => (
-                    <button
-                      key={u.id}
-                      type="button"
-                      onClick={() => navigator.clipboard.writeText(u.email)}
-                      title="Clic para copiar email"
-                      style={{
-                        display: 'inline-flex', alignItems: 'center', gap: 6,
-                        padding: '4px 10px', borderRadius: 999,
-                        background: 'var(--surface-2)', border: '1px solid var(--border)',
-                        fontSize: 11.5, color: 'var(--text-1)', cursor: 'pointer',
-                      }}
-                    >
-                      <span style={{ width: 6, height: 6, borderRadius: '50%', background: u.active ? '#22c55e' : '#ef4444' }} />
-                      <span style={{ fontFamily: 'monospace' }}>{u.email}</span>
-                      <span style={{ fontSize: 10, color: 'var(--text-3)' }}>({u.role})</span>
-                      <Copy size={10} style={{ color: 'var(--text-3)' }} />
-                    </button>
-                  ))}
-                </div>
-              </div>
+              <button type="button" className="btn-ghost" style={{ alignSelf: 'flex-start' }} onClick={onVerUsuarios}>
+                <Users size={11} /> Ver usuarios del cliente ({cliente.tenant_users.length})
+              </button>
             )}
           </div>
         ) : (
