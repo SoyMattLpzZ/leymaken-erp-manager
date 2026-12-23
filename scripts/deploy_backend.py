@@ -58,6 +58,8 @@ for local_rel, container_rel in FILES:
 sftp.close()
 
 run(f'docker exec {CONTAINER} php artisan optimize:clear')
-run(f'docker exec {CONTAINER} kill -USR2 1')
+run(f'docker exec {CONTAINER} php artisan route:cache')
+# Reload PHP-FPM workers so OPcache picks up new files (master is not PID 1)
+run(f'docker exec {CONTAINER} sh -c "kill -USR2 $(pgrep -o php-fpm)"')
 print('\n✓ Backend deploy complete')
 ssh.close()
