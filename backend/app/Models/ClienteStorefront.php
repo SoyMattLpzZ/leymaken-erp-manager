@@ -10,6 +10,7 @@ class ClienteStorefront extends Model
     protected $fillable = [
         'cliente_id',
         'domain',
+        'cf_project_name',
         'template_slug',
         'company_id',
         'api_base',

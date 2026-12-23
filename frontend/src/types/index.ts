@@ -192,6 +192,7 @@ export interface ClienteStorefront {
   id?: number
   cliente_id: number
   domain: string | null
+  cf_project_name: string | null
   template_slug: StorefrontTemplateSlug
   company_id: number | null
   api_base: string | null
@@ -208,6 +209,14 @@ export interface ClienteStorefront {
     whatsapp_instance?: string
   }
   is_active: boolean
+}
+
+export interface CfPagesProject {
+  name: string
+  url: string | null
+  subdomain: string | null
+  domains: string[]
+  assigned_to: { cliente_id: number; nombre: string } | null
 }
 
 export interface AuthUser {

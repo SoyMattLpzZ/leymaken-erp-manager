@@ -11,6 +11,7 @@ use App\Http\Controllers\Api\ClienteImplementationController;
 use App\Http\Controllers\Api\SupportTicketController;
 use App\Http\Controllers\Api\SystemConfigController;
 use App\Http\Controllers\Api\StorefrontController;
+use App\Http\Controllers\Api\CloudflareController;
 
 // ── Auth ──────────────────────────────────────────────────────────────────────
 Route::post('/auth/login',  [AuthController::class, 'login'])->middleware('throttle:10,1');
@@ -67,6 +68,9 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('/clientes/{id}/storefront',    [StorefrontController::class, 'show']);
     Route::put('/clientes/{id}/storefront',    [StorefrontController::class, 'upsert']);
     Route::delete('/clientes/{id}/storefront', [StorefrontController::class, 'destroy']);
+
+    // Cloudflare Pages picker
+    Route::get('/cloudflare/pages', [CloudflareController::class, 'pages']);
 
     // Support Tickets
     Route::get('/tickets',            [SupportTicketController::class, 'index']);

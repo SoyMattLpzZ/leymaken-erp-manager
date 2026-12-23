@@ -44,25 +44,26 @@ class StorefrontController extends Controller
 
         if (!$cliente->storefront) {
             return response()->json([
-                'configured'    => false,
-                'cliente_id'    => $cliente->id,
-                'domain'        => null,
-                'template_slug' => 'ecommerce',
-                'company_id'    => null,
-                'api_base'      => $this->defaultApiBase(),
-                'theme'         => [
+                'configured'      => false,
+                'cliente_id'      => $cliente->id,
+                'domain'          => null,
+                'cf_project_name' => null,
+                'template_slug'   => 'ecommerce',
+                'company_id'      => null,
+                'api_base'        => $this->defaultApiBase(),
+                'theme'           => [
                     'name'     => $cliente->nombre,
                     'primary'  => '#22c55e',
                     'font'     => 'Inter',
                     'logo_url' => '',
                 ],
-                'integrations'  => [
+                'integrations'    => [
                     'ga4'               => '',
                     'fb_pixel'          => '',
                     'tiktok_pixel'      => '',
                     'whatsapp_instance' => '',
                 ],
-                'is_active'     => false,
+                'is_active'       => false,
             ]);
         }
 
@@ -74,7 +75,7 @@ class StorefrontController extends Controller
 
     public function upsert(Request $request, int $id)
     {
-        $cliente = Cliente::with('storefront')->findOrFail($id);
+        $cliente    = Cliente::with('storefront')->findOrFail($id);
         $existingId = $cliente->storefront?->id;
 
         if ($request->has('domain')) {
@@ -83,10 +84,12 @@ class StorefrontController extends Controller
 
         $data = $request->validate([
             'domain'                         => [
-                'nullable',
-                'string',
-                'max:190',
+                'nullable', 'string', 'max:190',
                 Rule::unique('cliente_storefronts', 'domain')->ignore($existingId),
+            ],
+            'cf_project_name'                => [
+                'nullable', 'string', 'max:120',
+                Rule::unique('cliente_storefronts', 'cf_project_name')->ignore($existingId),
             ],
             'template_slug'                  => ['required', Rule::in(self::ALLOWED_TEMPLATES)],
             'company_id'                     => 'nullable|integer|min:1',
@@ -107,13 +110,14 @@ class StorefrontController extends Controller
         $storefront = ClienteStorefront::updateOrCreate(
             ['cliente_id' => $cliente->id],
             [
-                'domain'        => $data['domain'] ?? null,
-                'template_slug' => $data['template_slug'],
-                'company_id'    => $data['company_id'] ?? null,
-                'api_base'      => !empty($data['api_base']) ? rtrim($data['api_base'], '/') : $this->defaultApiBase(),
-                'theme'         => $data['theme'] ?? [],
-                'integrations'  => $data['integrations'] ?? [],
-                'is_active'     => $data['is_active'] ?? true,
+                'domain'          => $data['domain'] ?? null,
+                'cf_project_name' => $data['cf_project_name'] ?? null,
+                'template_slug'   => $data['template_slug'],
+                'company_id'      => $data['company_id'] ?? null,
+                'api_base'        => !empty($data['api_base']) ? rtrim($data['api_base'], '/') : $this->defaultApiBase(),
+                'theme'           => $data['theme'] ?? [],
+                'integrations'    => $data['integrations'] ?? [],
+                'is_active'       => $data['is_active'] ?? true,
             ]
         );
 
@@ -166,7 +170,7 @@ class StorefrontController extends Controller
             return response()->json(['message' => 'Tenant not found.'], 404);
         }
 
-        $cliente = $storefront->cliente;
+        $cliente    = $storefront->cliente;
         $suiteSlugs = $cliente->suite
             ? $cliente->suite->modules->pluck('slug')->all()
             : [];
@@ -181,16 +185,17 @@ class StorefrontController extends Controller
         }
 
         return response()->json([
-            'id'             => $storefront->id,
-            'cliente_id'     => $cliente->id,
-            'cliente_slug'   => $cliente->slug,
-            'domain'         => $storefront->domain,
-            'template_slug'  => $storefront->template_slug,
-            'company_id'     => $storefront->company_id,
-            'api_base'       => $storefront->api_base ?: $this->defaultApiBase(),
-            'theme'          => $storefront->theme ?? [],
-            'integrations'   => $storefront->integrations ?? [],
-            'active_modules' => array_values(array_keys($activeMap)),
+            'id'              => $storefront->id,
+            'cliente_id'      => $cliente->id,
+            'cliente_slug'    => $cliente->slug,
+            'domain'          => $storefront->domain,
+            'cf_project_name' => $storefront->cf_project_name,
+            'template_slug'   => $storefront->template_slug,
+            'company_id'      => $storefront->company_id,
+            'api_base'        => $storefront->api_base ?: $this->defaultApiBase(),
+            'theme'           => $storefront->theme ?? [],
+            'integrations'    => $storefront->integrations ?? [],
+            'active_modules'  => array_values(array_keys($activeMap)),
         ]);
     }
 }
