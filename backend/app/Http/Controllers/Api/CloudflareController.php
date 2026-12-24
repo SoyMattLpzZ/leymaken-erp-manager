@@ -17,46 +17,41 @@ class CloudflareController extends Controller
             return response()->json(['error' => 'Cloudflare no configurado. Agrega CF_API_TOKEN y CF_ACCOUNT_ID al .env del backend.'], 503);
         }
 
-        $page    = 1;
-        $perPage = 100;
-        $all     = [];
+        $http = Http::withToken($token)->timeout(10);
 
-        do {
-            $resp = Http::withToken($token)
-                ->timeout(10)
-                ->get("https://api.cloudflare.com/client/v4/accounts/{$accountId}/pages/projects", [
-                    'page'     => $page,
-                    'per_page' => $perPage,
-                ]);
+        $scriptsResp = $http->get("https://api.cloudflare.com/client/v4/accounts/{$accountId}/workers/scripts");
+        if (! $scriptsResp->successful()) {
+            return response()->json(['error' => 'Error al contactar Cloudflare API: ' . $scriptsResp->status()], 502);
+        }
 
-            if (! $resp->successful()) {
-                return response()->json(['error' => 'Error al contactar Cloudflare API: ' . $resp->status()], 502);
+        $domainsResp = $http->get("https://api.cloudflare.com/client/v4/accounts/{$accountId}/workers/domains");
+        $rawDomains  = $domainsResp->successful() ? $domainsResp->json('result', []) : [];
+
+        // Build map: service_name → [hostnames]
+        $domainMap = [];
+        foreach ($rawDomains as $d) {
+            $svc = $d['service'] ?? '';
+            if ($svc) {
+                $domainMap[$svc][] = $d['hostname'];
             }
+        }
 
-            $result = $resp->json('result', []);
-            $all    = array_merge($all, $result);
-            $info   = $resp->json('result_info', []);
-            $total  = (int) ($info['total_count'] ?? count($result));
-            $page++;
-        } while (count($all) < $total && count($result) === $perPage);
-
-        // Which projects are already assigned (and to which client)
         $assigned = ClienteStorefront::whereNotNull('cf_project_name')
             ->with('cliente:id,nombre')
             ->get()
             ->keyBy('cf_project_name');
 
-        $projects = collect($all)->map(function (array $p) use ($assigned) {
-            $sf = $assigned->get($p['name'] ?? '');
-
-            // Best URL: first custom domain, then .pages.dev subdomain
-            $domain = $p['domains'][0] ?? $p['subdomain'] ?? null;
+        $projects = collect($scriptsResp->json('result', []))->map(function (array $p) use ($assigned, $domainMap) {
+            $name    = $p['id'] ?? $p['name'] ?? '';
+            $sf      = $assigned->get($name);
+            $domains = $domainMap[$name] ?? [];
+            $url     = $domains[0] ?? null;
 
             return [
-                'name'        => $p['name'],
-                'url'         => $domain,
-                'subdomain'   => $p['subdomain'] ?? null,
-                'domains'     => $p['domains'] ?? [],
+                'name'        => $name,
+                'url'         => $url,
+                'subdomain'   => null,
+                'domains'     => $domains,
                 'assigned_to' => $sf ? [
                     'cliente_id' => $sf->cliente_id,
                     'nombre'     => $sf->cliente->nombre ?? '—',
