@@ -73,8 +73,6 @@ export default function TabStorefront({ clienteId, clienteNombre }: { clienteId:
         company_id:       data.company_id || null,
         api_base:         data.api_base || null,
         is_active:        data.is_active,
-        theme:            data.theme || {},
-        integrations:     data.integrations || {},
       })
       setData(res.data)
       setSavedMsg('Configuración guardada.')
@@ -111,10 +109,6 @@ export default function TabStorefront({ clienteId, clienteNombre }: { clienteId:
     )
   }
 
-  const theme        = data.theme || {}
-  const integrations = data.integrations || {}
-
-  // CF picker: projects available to assign (unassigned, or already this client's)
   const availableProjects = cfProjects.filter(
     (p) => !p.assigned_to || p.assigned_to.cliente_id === clienteId
   )
@@ -125,14 +119,14 @@ export default function TabStorefront({ clienteId, clienteNombre }: { clienteId:
   return (
     <form onSubmit={handleSave} style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
 
-      {/* ── Cloudflare Pages picker ── */}
+      {/* ── Cloudflare Workers picker ── */}
       <div className="card" style={{ padding: 20, display: 'flex', flexDirection: 'column', gap: 14 }}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
             <Globe size={16} style={{ color: 'var(--accent)' }} />
             <div>
-              <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--text-1)' }}>Proyecto Cloudflare Pages</div>
-              <div style={{ fontSize: 11, color: 'var(--text-3)' }}>Selecciona el proyecto CF de este cliente</div>
+              <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--text-1)' }}>Sitio Web (Cloudflare Workers)</div>
+              <div style={{ fontSize: 11, color: 'var(--text-3)' }}>Selecciona el Worker de este cliente</div>
             </div>
           </div>
           <button
@@ -146,11 +140,10 @@ export default function TabStorefront({ clienteId, clienteNombre }: { clienteId:
               ? <Loader2 size={12} style={{ animation: 'spin 1s linear infinite' }} />
               : <RefreshCw size={12} />
             }
-            {cfLoaded ? 'Actualizar' : 'Cargar proyectos'}
+            {cfLoaded ? 'Actualizar' : 'Cargar sitios'}
           </button>
         </div>
 
-        {/* Current selection */}
         {data.cf_project_name ? (
           <div style={{
             display: 'flex', alignItems: 'center', justifyContent: 'space-between',
@@ -176,7 +169,7 @@ export default function TabStorefront({ clienteId, clienteNombre }: { clienteId:
           </div>
         ) : (
           <div style={{ fontSize: 12, color: 'var(--text-3)', fontStyle: 'italic' }}>
-            Sin proyecto CF asignado — carga los proyectos y selecciona uno
+            Sin sitio asignado — carga los sitios y selecciona uno
           </div>
         )}
 
@@ -186,12 +179,11 @@ export default function TabStorefront({ clienteId, clienteNombre }: { clienteId:
           </div>
         )}
 
-        {/* Project list */}
         {cfLoaded && (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 6, maxHeight: 260, overflowY: 'auto' }}>
             {availableProjects.length === 0 && assignedElsewhere.length === 0 && (
               <div style={{ fontSize: 12, color: 'var(--text-3)', textAlign: 'center', padding: '12px 0' }}>
-                No se encontraron proyectos en tu cuenta CF.
+                No se encontraron sitios en tu cuenta CF.
               </div>
             )}
 
@@ -213,7 +205,7 @@ export default function TabStorefront({ clienteId, clienteNombre }: { clienteId:
                   <div>
                     <div style={{ fontSize: 13, fontWeight: 500, color: 'var(--text-1)' }}>{p.name}</div>
                     <div style={{ fontSize: 11, color: 'var(--text-3)' }}>
-                      {p.domains[0] ?? p.subdomain ?? '—'}
+                      {p.domains[0] ?? '—'}
                     </div>
                   </div>
                   {isSelected && <CheckCircle2 size={14} style={{ color: 'var(--accent)', flexShrink: 0 }} />}
@@ -234,9 +226,7 @@ export default function TabStorefront({ clienteId, clienteNombre }: { clienteId:
                   }}>
                     <div>
                       <div style={{ fontSize: 13, fontWeight: 500, color: 'var(--text-2)' }}>{p.name}</div>
-                      <div style={{ fontSize: 11, color: 'var(--text-3)' }}>
-                        {p.domains[0] ?? p.subdomain ?? '—'}
-                      </div>
+                      <div style={{ fontSize: 11, color: 'var(--text-3)' }}>{p.domains[0] ?? '—'}</div>
                     </div>
                     <span style={{ fontSize: 11, color: 'var(--text-3)' }}>{p.assigned_to?.nombre}</span>
                   </div>
@@ -247,7 +237,7 @@ export default function TabStorefront({ clienteId, clienteNombre }: { clienteId:
         )}
       </div>
 
-      {/* ── Main storefront config ── */}
+      {/* ── Configuración del Sitio ── */}
       <div className="card" style={{ padding: 20, display: 'flex', flexDirection: 'column', gap: 16 }}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
           <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--text-1)' }}>Configuración del Sitio</div>
@@ -324,64 +314,6 @@ export default function TabStorefront({ clienteId, clienteNombre }: { clienteId:
               value={data.company_id ?? ''}
               onChange={(e) => setData({ ...data, company_id: e.target.value ? Number(e.target.value) : null })}
             />
-          </div>
-        </div>
-      </div>
-
-      <div className="card" style={{ padding: 20, display: 'flex', flexDirection: 'column', gap: 14 }}>
-        <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--text-1)' }}>Apariencia y Marca</div>
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 14 }}>
-          <div>
-            <label className="label">Nombre público</label>
-            <input className="input" placeholder={clienteNombre}
-              value={theme.name ?? ''}
-              onChange={(e) => setData({ ...data, theme: { ...theme, name: e.target.value } })} />
-          </div>
-          <div>
-            <label className="label">Color primario (HEX)</label>
-            <div style={{ display: 'flex', gap: 8 }}>
-              <input type="color" value={theme.primary || '#22c55e'}
-                onChange={(e) => setData({ ...data, theme: { ...theme, primary: e.target.value } })}
-                style={{ width: 40, height: 36, padding: 2, borderRadius: 6, border: '1px solid var(--border)', background: 'transparent' }} />
-              <input className="input" placeholder="#22c55e" value={theme.primary ?? ''}
-                onChange={(e) => setData({ ...data, theme: { ...theme, primary: e.target.value } })} />
-            </div>
-          </div>
-          <div>
-            <label className="label">Tipografía</label>
-            <input className="input" placeholder="Inter" value={theme.font ?? ''}
-              onChange={(e) => setData({ ...data, theme: { ...theme, font: e.target.value } })} />
-          </div>
-          <div>
-            <label className="label">URL del Logo</label>
-            <input className="input" placeholder="https://..." value={theme.logo_url ?? ''}
-              onChange={(e) => setData({ ...data, theme: { ...theme, logo_url: e.target.value } })} />
-          </div>
-        </div>
-      </div>
-
-      <div className="card" style={{ padding: 20, display: 'flex', flexDirection: 'column', gap: 14 }}>
-        <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--text-1)' }}>Integraciones y Píxeles</div>
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 14 }}>
-          <div>
-            <label className="label">Google Analytics 4 (G-...)</label>
-            <input className="input" placeholder="G-XXXXXXXXXX" value={integrations.ga4 ?? ''}
-              onChange={(e) => setData({ ...data, integrations: { ...integrations, ga4: e.target.value } })} />
-          </div>
-          <div>
-            <label className="label">Meta / Facebook Pixel</label>
-            <input className="input" placeholder="123456789012345" value={integrations.fb_pixel ?? ''}
-              onChange={(e) => setData({ ...data, integrations: { ...integrations, fb_pixel: e.target.value } })} />
-          </div>
-          <div>
-            <label className="label">TikTok Pixel</label>
-            <input className="input" placeholder="CXXXXXXXXXXXXXXXXX" value={integrations.tiktok_pixel ?? ''}
-              onChange={(e) => setData({ ...data, integrations: { ...integrations, tiktok_pixel: e.target.value } })} />
-          </div>
-          <div>
-            <label className="label">Instancia WhatsApp (Agents)</label>
-            <input className="input" placeholder="nombre-instancia-evolution" value={integrations.whatsapp_instance ?? ''}
-              onChange={(e) => setData({ ...data, integrations: { ...integrations, whatsapp_instance: e.target.value } })} />
           </div>
         </div>
       </div>
