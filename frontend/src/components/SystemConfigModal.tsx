@@ -49,7 +49,7 @@ export default function SystemConfigModal({
   const [err, setErr]         = useState<string | null>(null)
   const [testResult, setTestResult] = useState<{ ok: boolean; http_code: number | null; latency_ms: number; body: string } | null>(null)
 
-  const [agentUrl, setAgentUrl]       = useState('https://agents-api.leymaken.com')
+  const [agentUrl, setAgentUrl]       = useState('https://agents-api.smkgroup.com.do')
   const [agentToken, setAgentToken]   = useState('')
   const [erpApiUrl, setErpApiUrl]     = useState('https://apiv2.leymaken.com')
   const [sharedWa, setSharedWa]       = useState(true)
@@ -65,7 +65,7 @@ export default function SystemConfigModal({
       .then((r) => {
         const d: SystemConfig = r.data
         setCfg(d)
-        setAgentUrl(d.agent_manager_url || 'https://agents-api.leymaken.com')
+        setAgentUrl(d.agent_manager_url || 'https://agents-api.smkgroup.com.do')
         setAgentToken(d.agent_manager_token || '')
         setErpApiUrl(d.erp_v2_api_url || 'https://apiv2.leymaken.com')
         setSharedWa(Boolean(d.shared_wa_enabled))
@@ -279,7 +279,7 @@ export default function SystemConfigModal({
                       <label style={{ display: 'block', fontSize: 12, fontWeight: 600, color: 'var(--text-2)', marginBottom: 5 }}>
                         URL API Agent Manager
                       </label>
-                      <input className="input" value={agentUrl} onChange={(e) => setAgentUrl(e.target.value)} placeholder="https://agents-api.leymaken.com" />
+                      <input className="input" value={agentUrl} onChange={(e) => setAgentUrl(e.target.value)} placeholder="https://agents-api.smkgroup.com.do" />
                     </div>
                     <div>
                       <label style={{ display: 'block', fontSize: 12, fontWeight: 600, color: 'var(--text-2)', marginBottom: 5 }}>
@@ -328,7 +328,7 @@ export default function SystemConfigModal({
                   </div>
 
                   <div style={{ background: 'var(--surface-2)', border: '1px solid var(--border)', borderRadius: 10, padding: '10px 12px', fontFamily: 'monospace', fontSize: 12, color: 'var(--text-2)' }}>
-                    GET https://erp-manager.leymaken.com/api/internal/clients
+                    GET https://erp.smkgroup.com.do/api/internal/clients
                   </div>
 
                   <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>

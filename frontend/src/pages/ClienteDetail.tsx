@@ -694,7 +694,7 @@ function TabDatabase({ cliente, apiKeys, newKey, showKey, toggling, generating, 
             Endpoint base
           </div>
           <code style={{ fontSize: 12, color: 'var(--text-1)', fontFamily: 'monospace' }}>
-            https://erp.leymaken.com/api/v1/{cliente.slug}
+            https://erp.smkgroup.com.do/api/v1/{cliente.slug}
           </code>
           <div style={{ marginTop: 10, display: 'flex', flexWrap: 'wrap', gap: 6 }}>
             {['GET /catalog', 'GET /clients', 'POST /orders', 'GET /inventory'].map((e) => (

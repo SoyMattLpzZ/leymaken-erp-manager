@@ -311,7 +311,7 @@ export default function ClienteModal({ open, onClose, onCreated }: Props) {
             />
           </FormField>
 
-          <FormField id="cm-slug" label="Slug / subdominio" hint={`${form.slug || 'slug'}.leymaken.com`} required>
+          <FormField id="cm-slug" label="Slug / subdominio" hint={`${form.slug || 'slug'}.smkgroup.com.do`} required>
             <input
               id="cm-slug"
               className="input"

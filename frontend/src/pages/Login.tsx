@@ -51,9 +51,9 @@ export default function Login() {
             <div style={{
               width: 32, height: 32, borderRadius: 8, background: '#22c55e',
               display: 'flex', alignItems: 'center', justifyContent: 'center',
-              fontWeight: 900, fontSize: '1rem', color: '#fff',
-            }}>L</div>
-            <span style={{ fontWeight: 700, fontSize: '1.0625rem', color: '#fff', letterSpacing: '-0.01em' }}>LEYMAKEN</span>
+              fontWeight: 900, fontSize: '0.85rem', color: '#fff',
+            }}>SMK</div>
+            <span style={{ fontWeight: 700, fontSize: '1.0625rem', color: '#fff', letterSpacing: '-0.01em' }}>SMK ERP</span>
           </div>
 
           {/* Center content */}

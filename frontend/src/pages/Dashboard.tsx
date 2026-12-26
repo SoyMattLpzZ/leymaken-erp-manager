@@ -117,7 +117,7 @@ export default function Dashboard() {
         <div>
           <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 11, fontWeight: 600, color: 'var(--accent)', marginBottom: 4, letterSpacing: '0.02em' }}>
             <span style={{ width: 6, height: 6, borderRadius: '50%', background: 'var(--accent)' }} />
-            ECOSISTEMA LEYMAKEN ERP
+            ECOSISTEMA SMK ERP
           </div>
           <h1 style={{ fontSize: 22, fontWeight: 700, color: 'var(--text-1)', margin: 0, letterSpacing: '-0.5px' }}>
             Panel ejecutivo

@@ -413,7 +413,7 @@ export default function Suites() {
             const demoHost = demo ? getPortalHost(demo.slug, s.slug) : ''
             const demoUrl  = demo ? getPortalUrl(demo.slug, s.slug) : ''
             const shareText = demo
-              ? `Demo ${s.nombre} — Leymaken ERP\nURL: ${demoUrl}\nUsuario: ${demo.demo_email ?? demo.email}\nClave: ${demo.demo_password ?? '—'}`
+              ? `Demo ${s.nombre} — SMK ERP\nURL: ${demoUrl}\nUsuario: ${demo.demo_email ?? demo.email}\nClave: ${demo.demo_password ?? '—'}`
               : ''
 
             return (

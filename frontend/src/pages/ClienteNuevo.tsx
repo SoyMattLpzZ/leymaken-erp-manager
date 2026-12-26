@@ -178,7 +178,7 @@ export default function ClienteNuevo() {
             />
           </Field>
 
-          <Field label="Slug / subdominio" required hint={`${form.slug || 'slug'}.leymaken.com`}>
+          <Field label="Slug / subdominio" required hint={`${form.slug || 'slug'}.smkgroup.com.do`}>
             <input
               className="input"
               value={form.slug}
