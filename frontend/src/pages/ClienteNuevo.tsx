@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { ArrowLeft, Loader2, Bot, Search } from 'lucide-react'
 import api from '@/api/client'
 import type { Suite } from '@/types'
+import { getDefaultHost } from '@/utils/portal'
 
 interface AgentClientSuggestion {
   id: number
@@ -178,7 +179,7 @@ export default function ClienteNuevo() {
             />
           </Field>
 
-          <Field label="Slug / subdominio" required hint={`${form.slug || 'slug'}.smkgroup.com.do`}>
+          <Field label="Slug / subdominio" required hint={getDefaultHost(form.slug || 'slug')}>
             <input
               className="input"
               value={form.slug}

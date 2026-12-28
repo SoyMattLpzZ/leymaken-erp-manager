@@ -169,11 +169,11 @@ export default function HabilitarSuiteModal({ open, initialClienteId, onClose, o
               {updated.suite?.nombre ?? 'Suite'} habilitada para {updated.nombre}
             </div>
             <div style={{ fontSize: 12, color: 'var(--text-3)', marginBottom: 16 }}>
-              Portal listo en <code style={{ color: 'var(--text-2)' }}>{getPortalUrl(updated.slug, updated.suite?.slug)}</code>
+              Portal listo en <code style={{ color: 'var(--text-2)' }}>{getPortalUrl(updated.slug, updated.suite?.slug, updated.suites)}</code>
             </div>
             <div style={{ display: 'flex', gap: 8 }}>
               <a
-                href={getPortalUrl(updated.slug, updated.suite?.slug)}
+                href={getPortalUrl(updated.slug, updated.suite?.slug, updated.suites)}
                 target="_blank"
                 rel="noreferrer"
                 className="btn-primary"

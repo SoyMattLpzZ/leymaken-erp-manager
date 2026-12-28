@@ -12,6 +12,7 @@ use App\Http\Controllers\Api\SupportTicketController;
 use App\Http\Controllers\Api\SystemConfigController;
 use App\Http\Controllers\Api\StorefrontController;
 use App\Http\Controllers\Api\CloudflareController;
+use App\Http\Controllers\Api\DominioController;
 
 // ── Auth ──────────────────────────────────────────────────────────────────────
 Route::post('/auth/login',  [AuthController::class, 'login'])->middleware('throttle:10,1');
@@ -44,6 +45,14 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('/clientes/{id}',            [ClienteController::class, 'show']);
     Route::patch('/clientes/{id}',          [ClienteController::class, 'update']);
     Route::delete('/clientes/{id}',         [ClienteController::class, 'destroy']);
+
+    // Dominio propio por sistema (Cloudflare)
+    Route::get('/clientes/{id}/dominios',                              [DominioController::class, 'index']);
+    Route::put('/clientes/{id}/suites/{suiteId}/dominio',              [DominioController::class, 'guardar']);
+    Route::delete('/clientes/{id}/suites/{suiteId}/dominio',           [DominioController::class, 'desconectar']);
+    Route::post('/clientes/{id}/suites/{suiteId}/dominio/conectar',    [DominioController::class, 'conectar']);
+    Route::post('/clientes/{id}/suites/{suiteId}/dominio/comprobar',   [DominioController::class, 'comprobar']);
+
     Route::get('/clientes/{id}/modules',    [ClienteController::class, 'modules']);
     Route::patch('/clientes/{id}/modules',  [ClienteController::class, 'syncModules']);
     Route::post('/clientes/{id}/reset-admin', [ClienteController::class, 'resetAdmin']);

@@ -120,7 +120,7 @@ class DashboardController extends Controller
             'by_plan'              => $byPlan,
             'by_status'            => $byStatus,
             'support'              => $support,
-            'recientes'            => Cliente::with('suite')->latest()->take(6)->get(),
+            'recientes'            => Cliente::with(['suite', 'suites:id,slug,nombre'])->latest()->take(6)->get(),
         ]);
     }
 }

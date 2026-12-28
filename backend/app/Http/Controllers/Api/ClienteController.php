@@ -112,6 +112,12 @@ class ClienteController extends Controller
             : null;
         unset($data['suite_ids']);
 
+        // El dominio propio apunta a un sistema y a un slug concretos: si cambian, dejaría de abrir.
+        $conDominio = DB::table('cliente_suite')->where('cliente_id', $cliente->id)->whereNotNull('dominio')->pluck('suite_id');
+        if ($conDominio->isNotEmpty() && (($data['slug'] ?? $cliente->slug) !== $cliente->slug || ($hasSuiteIds && $conDominio->diff($suiteIds)->isNotEmpty()))) {
+            return response()->json(['message' => 'Este cliente tiene un dominio conectado. Desconéctalo en la pestaña Dominio antes de cambiar el slug o quitar ese sistema.'], 422);
+        }
+
         if ($hasSuiteIds) {
             $primarySuiteId = array_key_exists('suite_id', $data) && $data['suite_id']
                 ? (int) $data['suite_id']
@@ -140,7 +146,11 @@ class ClienteController extends Controller
 
     public function destroy(int $id)
     {
-        Cliente::findOrFail($id)->delete();
+        $cliente = Cliente::findOrFail($id);
+        if (DB::table('cliente_suite')->where('cliente_id', $cliente->id)->whereNotNull('dominio')->exists()) {
+            return response()->json(['message' => 'Este cliente tiene un dominio conectado. Desconéctalo en la pestaña Dominio antes de eliminarlo.'], 422);
+        }
+        $cliente->delete();
         return response()->json(null, 204);
     }
 

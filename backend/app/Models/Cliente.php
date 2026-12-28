@@ -31,7 +31,7 @@ class Cliente extends Model
     public function suites(): BelongsToMany
     {
         return $this->belongsToMany(Suite::class, 'cliente_suite')
-            ->withPivot(['is_primary'])
+            ->withPivot(['is_primary', 'dominio', 'dominio_activo'])
             ->withTimestamps();
     }
 

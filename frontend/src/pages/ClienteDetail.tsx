@@ -6,9 +6,10 @@ import type { Cliente, ApiKey, ClienteStatus, ClientePlan, Suite, ClienteModuleI
 import { getPortalHost, getPortalUrl } from '@/utils/portal'
 import TabImplementaciones from '@/components/TabImplementaciones'
 import TabStorefront from '@/components/TabStorefront'
+import TabDominio from '@/components/TabDominio'
 import TabUsuarios from '@/components/TabUsuarios'
 
-type Tab = 'general' | 'usuarios' | 'database' | 'modulos' | 'storefront' | 'implementaciones' | 'actividad'
+type Tab = 'general' | 'usuarios' | 'database' | 'modulos' | 'dominio' | 'storefront' | 'implementaciones' | 'actividad'
 
 const STATUS_BADGE: Record<ClienteStatus, string> = {
   activo:     'badge-green',
@@ -86,8 +87,8 @@ export default function ClienteDetail() {
     try {
       await api.delete(`/clientes/${id}`)
       navigate('/clientes')
-    } catch {
-      setActionError('No se pudo eliminar la empresa.')
+    } catch (e) {
+      setActionError((e as { response?: { data?: { message?: string } } }).response?.data?.message ?? 'No se pudo eliminar la empresa.')
       setDeleting(false)
     }
   }
@@ -113,7 +114,8 @@ export default function ClienteDetail() {
     { id: 'usuarios',         label: 'Usuarios' },
     { id: 'database',         label: 'Base de datos' },
     { id: 'modulos',          label: 'Módulos' },
-    { id: 'storefront',       label: 'Sitio Web' },
+    { id: 'dominio',          label: 'Dominio' },
+    { id: 'storefront',       label: 'Website' },
     { id: 'implementaciones', label: 'Implementaciones' },
     { id: 'actividad',        label: 'Actividad' },
   ]
@@ -144,8 +146,8 @@ export default function ClienteDetail() {
             </h1>
             <div style={{ fontSize: 12, color: 'var(--text-3)', marginTop: 3 }}>
               {(cliente.suites && cliente.suites.length > 0)
-                ? cliente.suites.map((s) => `${getPortalHost(cliente.slug, s.slug)} (${s.nombre})`).join(' · ')
-                : `${getPortalHost(cliente.slug, cliente.suite?.slug)} · ${cliente.suite?.nombre ?? 'Sin suite'}`}
+                ? cliente.suites.map((s) => `${getPortalHost(cliente.slug, s.slug, cliente.suites)} (${s.nombre})`).join(' · ')
+                : `${getPortalHost(cliente.slug, cliente.suite?.slug, cliente.suites)} · ${cliente.suite?.nombre ?? 'Sin suite'}`}
             </div>
           </div>
           <span className={`badge ${STATUS_BADGE[cliente.status] ?? 'badge-gray'}`} style={{ marginLeft: 'auto' }}>
@@ -223,6 +225,7 @@ export default function ClienteDetail() {
           primarySuiteId={cliente.suite_id}
         />
       )}
+      {tab === 'dominio' && <TabDominio cliente={cliente} onUpdated={setCliente} />}
       {tab === 'storefront' && <TabStorefront clienteId={cliente.id} clienteNombre={cliente.nombre} />}
       {tab === 'implementaciones' && <TabImplementaciones clienteId={cliente.id} clienteNombre={cliente.nombre} />}
       {tab === 'actividad' && <TabActividad clienteId={parseInt(id!)} />}
@@ -470,8 +473,8 @@ function TabGeneral({ cliente, suites, deleting, initialEditing = false, onUpdat
                     ? cliente.suites
                     : (cliente.suite ? [cliente.suite] : [])
                   const portalsText = assigned.length > 1
-                    ? assigned.map((s) => `Portal ${s.nombre}: ${getPortalUrl(cliente.slug, s.slug)}`).join('\n')
-                    : `Portal: ${getPortalUrl(cliente.slug, cliente.suite?.slug)}`
+                    ? assigned.map((s) => `Portal ${s.nombre}: ${getPortalUrl(cliente.slug, s.slug, cliente.suites)}`).join('\n')
+                    : `Portal: ${getPortalUrl(cliente.slug, cliente.suite?.slug, cliente.suites)}`
                   navigator.clipboard.writeText(
                     `Acceso ERP — ${cliente.nombre}\n${portalsText}\nUsuario admin: ${cliente.admin_email}\nClave temporal: ${cliente.admin_temp_password}`
                   )
@@ -488,7 +491,7 @@ function TabGeneral({ cliente, suites, deleting, initialEditing = false, onUpdat
             ).map((s) => (
               <a
                 key={s.id || s.slug}
-                href={getPortalUrl(cliente.slug, s.slug || undefined)}
+                href={getPortalUrl(cliente.slug, s.slug || undefined, cliente.suites)}
                 target="_blank"
                 rel="noreferrer"
                 className="btn-ghost"

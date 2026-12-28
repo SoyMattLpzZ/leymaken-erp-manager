@@ -97,7 +97,7 @@ export default function TabUsuarios({ clienteId, clienteSlug, suites, onUsersUpd
           </div>
           <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
             {suites.map((s) => (
-              <a key={s.id} className="btn-ghost" href={getPortalUrl(clienteSlug, s.slug)} target="_blank" rel="noreferrer">
+              <a key={s.id} className="btn-ghost" href={getPortalUrl(clienteSlug, s.slug, suites)} target="_blank" rel="noreferrer">
                 <ExternalLink size={11} /> Abrir {s.nombre}
               </a>
             ))}

@@ -237,7 +237,7 @@ export default function Clientes() {
                           <div style={{ fontSize: 11, color: 'var(--text-3)', textTransform: 'capitalize' }}>Plan {c.plan}</div>
                         </td>
                         <td style={{ padding: '12px 20px', color: 'var(--text-2)', fontFamily: 'monospace', fontSize: 12 }}>
-                          {getPortalHost(c.slug, s.slug)}
+                          {getPortalHost(c.slug, s.slug, c.suites)}
                         </td>
                         <td style={{ padding: '12px 20px' }}>
                           {c.db_name
@@ -251,7 +251,7 @@ export default function Clientes() {
                         <td style={{ padding: '12px 20px', textAlign: 'right' }} onClick={(e) => e.stopPropagation()}>
                           <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6, justifyContent: 'flex-end' }}>
                             <a
-                              href={getPortalUrl(c.slug, s.slug)}
+                              href={getPortalUrl(c.slug, s.slug, c.suites)}
                               target="_blank"
                               rel="noreferrer"
                               className="btn-ghost"

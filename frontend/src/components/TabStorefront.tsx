@@ -28,7 +28,7 @@ export default function TabStorefront({ clienteId, clienteNombre }: { clienteId:
     setLoading(true)
     api.get<ClienteStorefront>(`/clientes/${clienteId}/storefront`)
       .then((res) => setData(res.data))
-      .catch(() => setError('No se pudo cargar la configuración del sitio web.'))
+      .catch(() => setError('No se pudo cargar la configuración del website.'))
       .finally(() => setLoading(false))
   }, [clienteId])
 
@@ -85,7 +85,7 @@ export default function TabStorefront({ clienteId, clienteNombre }: { clienteId:
   }
 
   const handleDelete = async () => {
-    if (!window.confirm(`¿Desvincular el sitio web de "${clienteNombre}"?`)) return
+    if (!window.confirm(`¿Desvincular el website de "${clienteNombre}"?`)) return
     setDeleting(true)
     setError(null)
     setSavedMsg(null)
@@ -93,9 +93,9 @@ export default function TabStorefront({ clienteId, clienteNombre }: { clienteId:
       await api.delete(`/clientes/${clienteId}/storefront`)
       const res = await api.get<ClienteStorefront>(`/clientes/${clienteId}/storefront`)
       setData(res.data)
-      setSavedMsg('Sitio web desvinculado.')
+      setSavedMsg('Website desvinculado.')
     } catch {
-      setError('No se pudo desvincular el sitio web.')
+      setError('No se pudo desvincular el website.')
     } finally {
       setDeleting(false)
     }
@@ -125,7 +125,7 @@ export default function TabStorefront({ clienteId, clienteNombre }: { clienteId:
           <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
             <Globe size={16} style={{ color: 'var(--accent)' }} />
             <div>
-              <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--text-1)' }}>Sitio Web (Cloudflare Workers)</div>
+              <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--text-1)' }}>Website (Cloudflare Workers)</div>
               <div style={{ fontSize: 11, color: 'var(--text-3)' }}>Selecciona el Worker de este cliente</div>
             </div>
           </div>
@@ -240,7 +240,7 @@ export default function TabStorefront({ clienteId, clienteNombre }: { clienteId:
       {/* ── Configuración del Sitio ── */}
       <div className="card" style={{ padding: 20, display: 'flex', flexDirection: 'column', gap: 16 }}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
-          <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--text-1)' }}>Configuración del Sitio</div>
+          <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--text-1)' }}>Configuración del website</div>
           <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 12, color: 'var(--text-2)', cursor: 'pointer' }}>
             <input
               type="checkbox"
@@ -264,7 +264,7 @@ export default function TabStorefront({ clienteId, clienteNombre }: { clienteId:
 
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 14 }}>
           <div>
-            <label className="label">Dominio personalizado</label>
+            <label className="label">Dominio de la página</label>
             <div style={{ display: 'flex', gap: 6 }}>
               <input
                 className="input"
@@ -323,7 +323,7 @@ export default function TabStorefront({ clienteId, clienteNombre }: { clienteId:
           <button type="button" className="btn-ghost" onClick={handleDelete} disabled={deleting}
             style={{ color: '#f87171' }}>
             {deleting ? <Loader2 size={13} style={{ animation: 'spin 1s linear infinite' }} /> : <Trash2 size={13} />}
-            Desvincular sitio
+            Desvincular website
           </button>
         ) : <div />}
 

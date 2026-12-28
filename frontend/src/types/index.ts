@@ -73,7 +73,7 @@ export interface Cliente {
   plan: ClientePlan
   status: ClienteStatus
   suite: Suite | null
-  suites?: Pick<Suite, 'id' | 'slug' | 'nombre' | 'color' | 'badge_class'>[]
+  suites?: (Pick<Suite, 'id' | 'slug' | 'nombre' | 'color' | 'badge_class'> & { pivot?: { is_primary?: boolean | number; dominio?: string | null; dominio_activo?: boolean | number } })[]
   suite_id: number | null
   db_name: string | null
   api_enabled: boolean

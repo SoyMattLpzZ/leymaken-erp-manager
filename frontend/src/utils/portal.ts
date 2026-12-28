@@ -8,21 +8,25 @@ const KNOWN_SUITES = new Set([
   'booking',
 ])
 
-function getBaseDomain(): string {
-  if (typeof window !== 'undefined' && window.location.hostname.endsWith('leymaken.com')) {
-    return 'leymaken.com'
-  }
-  return 'smkgroup.com.do'
-}
+/** Dominio donde están publicados los sistemas de los clientes. Cambiar solo cuando el nuevo tenga su DNS y su certificado. */
+export const DOMINIO_BASE = 'leymaken.com'
 
-export function getPortalHost(slug: string, suiteSlug?: string | null): string {
-  const domain = getBaseDomain()
+type SuiteConDominio = { slug: string; pivot?: { dominio?: string | null; dominio_activo?: boolean | number } }
+
+/** Dirección que corresponde sin contar el dominio propio. */
+export function getDefaultHost(slug: string, suiteSlug?: string | null): string {
   if (suiteSlug && KNOWN_SUITES.has(suiteSlug)) {
-    return `${suiteSlug}-${slug}.${domain}`
+    return `${suiteSlug}-${slug}.${DOMINIO_BASE}`
   }
-  return `${slug}.${domain}`
+  return `${slug}.${DOMINIO_BASE}`
 }
 
-export function getPortalUrl(slug: string, suiteSlug?: string | null): string {
-  return `https://${getPortalHost(slug, suiteSlug)}`
+/** `suites` son las del cliente: si la pedida tiene un dominio propio ya activo, manda ese. */
+export function getPortalHost(slug: string, suiteSlug?: string | null, suites?: SuiteConDominio[] | null): string {
+  const p = suites?.find((s) => s.slug === suiteSlug)?.pivot
+  return (p?.dominio_activo && p.dominio) || getDefaultHost(slug, suiteSlug)
+}
+
+export function getPortalUrl(slug: string, suiteSlug?: string | null, suites?: SuiteConDominio[] | null): string {
+  return `https://${getPortalHost(slug, suiteSlug, suites)}`
 }

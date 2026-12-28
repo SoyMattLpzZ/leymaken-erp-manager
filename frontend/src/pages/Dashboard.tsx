@@ -437,7 +437,7 @@ export default function Dashboard() {
                   </thead>
                   <tbody>
                     {(stats?.recientes ?? []).map((c) => {
-                      const portal = getPortalUrl(c.slug, c.suite?.slug)
+                      const portal = getPortalUrl(c.slug, c.suite?.slug, c.suites)
                       return (
                         <tr
                           key={c.id}

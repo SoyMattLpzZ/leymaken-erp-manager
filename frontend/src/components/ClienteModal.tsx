@@ -2,7 +2,7 @@ import { useState, useEffect, useRef } from 'react'
 import { X, Loader2, Copy, CheckCircle, ExternalLink, ShieldCheck, Bot, Search } from 'lucide-react'
 import api from '@/api/client'
 import type { Suite, Cliente } from '@/types'
-import { getPortalUrl } from '@/utils/portal'
+import { getDefaultHost, getPortalUrl } from '@/utils/portal'
 
 interface AgentClientSuggestion {
   id: number
@@ -192,7 +192,7 @@ export default function ClienteModal({ open, onClose, onCreated }: Props) {
                 <ShieldCheck size={15} /> Acceso Admin Temporal — {created.nombre}
               </div>
               <div style={{ fontSize: 12, fontFamily: 'monospace', color: 'var(--text-2)', display: 'flex', flexDirection: 'column', gap: 4 }}>
-                <div>Portal: <span style={{ color: 'var(--text-1)' }}>{getPortalUrl(created.slug, created.suite?.slug)}</span></div>
+                <div>Portal: <span style={{ color: 'var(--text-1)' }}>{getPortalUrl(created.slug, created.suite?.slug, created.suites)}</span></div>
                 <div>Email: <span style={{ color: 'var(--text-1)' }}>{created.admin_email ?? '—'}</span></div>
                 <div>Clave: <span style={{ color: 'var(--text-1)' }}>{created.admin_temp_password ?? '—'}</span></div>
               </div>
@@ -207,7 +207,7 @@ export default function ClienteModal({ open, onClose, onCreated }: Props) {
                   type="button"
                   className="btn-secondary"
                   onClick={() => {
-                    const url = getPortalUrl(created.slug, created.suite?.slug)
+                    const url = getPortalUrl(created.slug, created.suite?.slug, created.suites)
                     const txt = `Acceso ERP — ${created.nombre}\nPortal: ${url}\nUsuario admin: ${created.admin_email}\nClave temporal: ${created.admin_temp_password}`
                     navigator.clipboard.writeText(txt)
                     setCopied(true)
@@ -217,7 +217,7 @@ export default function ClienteModal({ open, onClose, onCreated }: Props) {
                   {copied ? <><CheckCircle size={12} style={{ color: '#22c55e' }} /> Copiado</> : <><Copy size={12} /> Copiar acceso</>}
                 </button>
                 <a
-                  href={getPortalUrl(created.slug, created.suite?.slug)}
+                  href={getPortalUrl(created.slug, created.suite?.slug, created.suites)}
                   target="_blank"
                   rel="noreferrer"
                   className="btn-ghost"
@@ -311,7 +311,7 @@ export default function ClienteModal({ open, onClose, onCreated }: Props) {
             />
           </FormField>
 
-          <FormField id="cm-slug" label="Slug / subdominio" hint={`${form.slug || 'slug'}.smkgroup.com.do`} required>
+          <FormField id="cm-slug" label="Slug / subdominio" hint={getDefaultHost(form.slug || 'slug')} required>
             <input
               id="cm-slug"
               className="input"
