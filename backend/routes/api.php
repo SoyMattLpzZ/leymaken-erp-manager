@@ -21,6 +21,12 @@ Route::get('/auth/me',      [AuthController::class, 'me'])->middleware('auth:san
 
 // ── Internal Sister-System Bridge (X-Internal-Secret) ─────────────────────────
 Route::get('/internal/clients',           [SystemConfigController::class, 'internalClients']);
+Route::middleware('throttle:60,1')->prefix('internal/dominios')->group(function () {
+    Route::get('/',             [DominioController::class, 'portalVer']);
+    Route::post('/conectar',    [DominioController::class, 'portalConectar']);
+    Route::post('/comprobar',   [DominioController::class, 'portalComprobar']);
+    Route::post('/desconectar', [DominioController::class, 'portalDesconectar']);
+});
 Route::get('/internal/storefront/tenant', [StorefrontController::class, 'internalTenant']);
 
 // ── Protected ─────────────────────────────────────────────────────────────────

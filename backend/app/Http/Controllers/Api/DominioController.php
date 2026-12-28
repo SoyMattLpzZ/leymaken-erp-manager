@@ -16,6 +16,8 @@ class DominioController extends Controller
 {
     private const WORKER = 'erp-accesos';
     private const BASE   = 'leymaken.com';
+    private const AGENTES     = 'agents.leymaken.com';
+    private const AGENTES_API = 'agents-api.leymaken.com';
     // Los mismos que KNOWN_SUITES en frontend/src/utils/portal.ts
     private const CON_PREFIJO = ['commerce', 'ecommerce', 'construccion', 'agrimensura', 'prestamos', 'gerencia', 'booking'];
     private const PROPIOS = '/(^|\.)(leymaken\.com|smkgroup\.com\.do)$/';
@@ -55,58 +57,77 @@ class DominioController extends Controller
     public function conectar(Request $request, int $id, int $suiteId)
     {
         [$cliente, $suite] = $this->buscar($id, $suiteId);
-        $request->merge(['sub' => strtolower(trim((string) $request->input('sub')))]);
-        $data = $request->validate([
-            'zona' => 'required|string|max:64',
-            'sub'  => ['required', 'string', 'max:63', 'regex:/^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$/D'],
-        ], ['sub.regex' => 'Usa solo letras, números y guiones, por ejemplo gerencia.']);
         if ($suite->pivot->dominio) {
             $this->parar('Este sistema ya tiene un dominio. Desconéctalo antes de poner otro.');
         }
-
-        $zona = collect($this->zonas())->firstWhere('id', $data['zona']) ?? $this->parar('Ese dominio no está en tu cuenta de Cloudflare.');
-        $host = "{$data['sub']}.{$zona['name']}";
-        if (preg_match(self::PROPIOS, $host)) {
-            $this->parar('Aquí va el dominio del cliente, no uno de la plataforma.');
-        }
+        [$zona, $host] = $this->direccion($request);
         $this->libre($host, $cliente->id, $suiteId);
-
-        $ocupado = collect($this->dominiosCf())->firstWhere('hostname', $host);
         $destino = $this->destino($cliente, $suite);
-        $dns     = $ocupado ? [] : $this->cf('get', "/zones/{$zona['id']}/dns_records", ['name' => $host]);
 
-        // Ya conectada por otra vía: si ella misma dice que lleva a este sistema de este cliente, solo falta anotarla.
-        if ((($ocupado && $ocupado['service'] !== self::WORKER) || $dns) && $this->lleva($host, $destino)) {
-            $cliente->suites()->updateExistingPivot($suiteId, ['dominio' => $host, 'dominio_activo' => true]);
+        $yaEstaba = $this->unir($zona, $host, $destino, ['destino' => $destino, 'enlaces' => (object) $this->enlaces($cliente)],
+            fn (?string $d, bool $activo) => $cliente->suites()->updateExistingPivot($suiteId, ['dominio' => $d, 'dominio_activo' => $activo]));
+        if ($yaEstaba) {
             rescue(fn () => $this->sincronizar($cliente), null, false);
-
-            return $this->cliente($id);
-        }
-
-        // Nunca se reemplaza una dirección que ya use otra cosa (la web, el correo, otro Worker).
-        if ($ocupado && $ocupado['service'] !== self::WORKER) {
-            $this->parar("{$host} ya está conectado a otro Worker ({$ocupado['service']}). Si ya abre este sistema, guárdalo a mano.");
-        }
-        if ($dns) {
-            $this->parar("{$host} ya existe en el DNS. Elige otro nombre o bórralo antes en Cloudflare.");
-        }
-        if (! $this->abre("https://{$destino}/")) {
-            $this->parar("{$destino} no abre todavía. Primero hay que publicar este sistema.");
-        }
-
-        $cliente->suites()->updateExistingPivot($suiteId, ['dominio' => $host, 'dominio_activo' => false]);
-        try {
-            $this->apuntar($host, ['destino' => $destino, 'enlaces' => (object) $this->enlaces($cliente)]);
-            $this->cf('put', '/accounts/' . $this->cuenta() . '/workers/domains', [
-                'environment' => 'production', 'hostname' => $host, 'service' => self::WORKER, 'zone_id' => $zona['id'],
-            ]);
-        } catch (\Throwable $e) {
-            $cliente->suites()->updateExistingPivot($suiteId, ['dominio' => null, 'dominio_activo' => true]);
-            rescue(fn () => $this->olvidar($host));
-            throw $e;
         }
 
         return $this->cliente($id);
+    }
+
+    // ── Para el sistema de Agentes (X-Internal-Secret) ────────────────────────
+    // El portal de cada agente entra por el mismo Worker. Agentes guarda el dominio; aquí solo se habla con Cloudflare.
+
+    // GET /internal/dominios?portal=
+    public function portalVer(Request $request)
+    {
+        $portal = $this->portal($request);
+        $aviso = null;
+        $zonas = [];
+        try {
+            $this->almacen();
+            $zonas = $this->zonas();
+        } catch (HttpResponseException $e) {
+            $aviso = $e->getResponse()->getData()->message;
+        }
+        $web = (string) Cliente::with('storefront')->where('slug', $portal)->first()?->storefront?->domain;
+
+        return response()->json(['aviso' => $aviso, 'zonas' => $zonas,
+            'sugerida' => collect($zonas)->first(fn ($z) => $web === $z['name'] || str_ends_with($web, '.' . $z['name']))['id'] ?? null]);
+    }
+
+    // POST /internal/dominios/conectar  { portal, zona, sub }
+    public function portalConectar(Request $request)
+    {
+        $portal = $this->portal($request);
+        [$zona, $host] = $this->direccion($request);
+        $this->libre($host, 0, 0);
+        $activo = false;
+        $this->unir($zona, $host, $this->identidad($portal), ['destino' => self::AGENTES, 'api' => self::AGENTES_API, 'portal' => $portal],
+            function (?string $d, bool $a) use (&$activo) { $activo = $d && $a; });
+
+        return response()->json(['dominio' => $host, 'activo' => $activo]);
+    }
+
+    // POST /internal/dominios/comprobar  { portal, host }
+    public function portalComprobar(Request $request)
+    {
+        return response()->json(['activo' => $this->lleva($this->host($request), $this->identidad($this->portal($request)))]);
+    }
+
+    // POST /internal/dominios/desconectar  { portal, host }
+    public function portalDesconectar(Request $request)
+    {
+        $portal = $this->portal($request);
+        $host   = $this->host($request);
+        $en     = collect($this->dominiosCf())->firstWhere('hostname', $host);
+        if ($en && $en['service'] === self::WORKER) {
+            if ($this->quien($this->leer($host)) !== $this->identidad($portal)) {
+                $this->parar("{$host} no es de este portal.");
+            }
+            $this->cf('delete', '/accounts/' . $this->cuenta() . '/workers/domains/' . $en['id']);
+            $this->olvidar($host);
+        }
+
+        return response()->json(['ok' => true]);
     }
 
     // POST /clientes/{id}/suites/{suiteId}/dominio/comprobar — lo activa en cuanto Cloudflare lo tenga listo
@@ -176,6 +197,95 @@ class DominioController extends Controller
 
     // ── Ayudas ────────────────────────────────────────────────────────────────
 
+    private function portal(Request $request): string
+    {
+        $clave = (string) DB::table('system_settings')->where('key', 'internal_bridge_token')->value('value');
+        if ($clave === '' || ! hash_equals($clave, (string) $request->header('X-Internal-Secret', ''))) {
+            $this->parar('Clave de conexión incorrecta.', 401);
+        }
+
+        return $request->validate(['portal' => ['required', 'string', 'max:120', 'regex:/^[a-z0-9-]+$/D']])['portal'];
+    }
+
+    private function host(Request $request): string
+    {
+        return $request->validate(['host' => ['required', 'string', 'max:190', 'regex:/^[a-z0-9.-]+$/D']])['host'];
+    }
+
+    private function identidad(string $portal): string
+    {
+        return self::AGENTES . "/portal/{$portal}";
+    }
+
+    private function quien(?array $valor): ?string
+    {
+        return $valor ? (isset($valor['portal']) ? $this->identidad($valor['portal']) : $valor['destino'] ?? null) : null;
+    }
+
+    /** Zona y dirección elegidas, ya revisadas. */
+    private function direccion(Request $request): array
+    {
+        $request->merge(['sub' => strtolower(trim((string) $request->input('sub')))]);
+        $data = $request->validate([
+            'zona' => 'required|string|max:64',
+            'sub'  => ['required', 'string', 'max:63', 'regex:/^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$/D'],
+        ], ['sub.regex' => 'Usa solo letras, números y guiones, por ejemplo gerencia.']);
+        $zona = collect($this->zonas())->firstWhere('id', $data['zona']) ?? $this->parar('Ese dominio no está en tu cuenta de Cloudflare.');
+        $host = "{$data['sub']}.{$zona['name']}";
+        if (preg_match(self::PROPIOS, $host)) {
+            $this->parar('Aquí va el dominio del cliente, no uno de la plataforma.');
+        }
+
+        return [$zona, $host];
+    }
+
+    /**
+     * Conecta la dirección al Worker. $guardar(dominio, activo) lo anota donde corresponda; si algo falla se llama con null.
+     * Devuelve true si ya estaba conectada por otra vía y solo hizo falta anotarla.
+     */
+    private function unir(array $zona, string $host, string $identidad, array $valor, callable $guardar): bool
+    {
+        $ocupado = collect($this->dominiosCf())->firstWhere('hostname', $host);
+        $dns     = $ocupado ? [] : $this->cf('get', "/zones/{$zona['id']}/dns_records", ['name' => $host]);
+
+        // Ya conectada por otra vía: si ella misma dice que lleva a este sistema de este cliente, solo falta anotarla.
+        if ((($ocupado && $ocupado['service'] !== self::WORKER) || $dns) && $this->lleva($host, $identidad)) {
+            $guardar($host, true);
+
+            return true;
+        }
+
+        // Nunca se reemplaza una dirección que ya use otra cosa (la web, el correo, otro Worker, otro sistema).
+        if ($ocupado && $ocupado['service'] !== self::WORKER) {
+            $this->parar("{$host} ya está conectado a otro Worker ({$ocupado['service']}). Si ya abre este sistema, guárdalo a mano.");
+        }
+        if ($ocupado && ! in_array($this->quien($this->leer($host)), [null, $identidad], true)) {
+            $this->parar("{$host} ya lo usa otro sistema u otro cliente.");
+        }
+        if ($dns) {
+            $this->parar("{$host} ya existe en el DNS. Elige otro nombre o bórralo antes en Cloudflare.");
+        }
+        if (! $this->abre("https://{$valor['destino']}/")) {
+            $this->parar("{$valor['destino']} no abre todavía. Primero hay que publicar este sistema.");
+        }
+
+        $guardar($host, false);
+        try {
+            $this->apuntar($host, $valor);
+            $this->cf('put', '/accounts/' . $this->cuenta() . '/workers/domains', [
+                'environment' => 'production', 'hostname' => $host, 'service' => self::WORKER, 'zone_id' => $zona['id'],
+            ]);
+        } catch (\Throwable $e) {
+            $guardar(null, true);
+            if (! $ocupado) {
+                rescue(fn () => $this->olvidar($host));
+            }
+            throw $e;
+        }
+
+        return false;
+    }
+
     private function buscar(int $id, int $suiteId): array
     {
         $cliente = Cliente::findOrFail($id);
@@ -208,14 +318,15 @@ class DominioController extends Controller
     }
 
     /** La dirección contesta a qué sistema lleva. Es la única prueba de que es de este cliente: la pantalla de entrada es igual para todos. */
-    private function lleva(string $host, string $destino): bool
+    private function lleva(string $host, string $identidad): bool
     {
         // Se pregunta directo a Cloudflare: el DNS del servidor puede recordar un rato que la dirección no existía.
-        $ip   = gethostbyname($destino);
-        $curl = $ip !== $destino ? ['curl' => [CURLOPT_RESOLVE => ["{$host}:443:{$ip}"]]] : [];
+        $servidor = strtok($identidad, '/');
+        $ip   = gethostbyname($servidor);
+        $curl = $ip !== $servidor ? ['curl' => [CURLOPT_RESOLVE => ["{$host}:443:{$ip}"]]] : [];
 
         return rescue(fn () => Http::timeout(8)->withoutRedirecting()->withOptions($curl)
-            ->get("https://{$host}/.well-known/erp-acceso")->json('destino') === $destino, false, false);
+            ->get("https://{$host}/.well-known/erp-acceso")->json('destino') === $identidad, false, false);
     }
 
     private function abre(string $url): bool
@@ -310,6 +421,17 @@ class DominioController extends Controller
     private function apuntar(string $host, array $valor): void
     {
         $this->cf('put', $this->clave($host), json_encode($valor, JSON_UNESCAPED_SLASHES));
+    }
+
+    private function leer(string $host): ?array
+    {
+        // El valor llega tal cual, sin el sobre de respuesta de Cloudflare
+        $r = rescue(fn () => Http::withToken(env('CF_API_TOKEN'))->timeout(20)->get('https://api.cloudflare.com/client/v4' . $this->clave($host)));
+        if (! $r || ! ($r->successful() || $r->status() === 404)) {
+            $this->parar('Cloudflare no responde. Intenta de nuevo en un momento.', 502);
+        }
+
+        return $r->successful() ? $r->json() : null;
     }
 
     private function olvidar(string $host): void
