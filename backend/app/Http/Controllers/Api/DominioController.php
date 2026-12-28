@@ -16,8 +16,8 @@ class DominioController extends Controller
 {
     private const WORKER = 'erp-accesos';
     private const BASE   = 'leymaken.com';
-    private const AGENTES     = 'agents.leymaken.com';
-    private const AGENTES_API = 'agents-api.leymaken.com';
+    private const AGENTES     = 'agents.smkgroup.com.do';
+    private const AGENTES_API = 'agents-api.smkgroup.com.do';
     // Los mismos que KNOWN_SUITES en frontend/src/utils/portal.ts
     private const CON_PREFIJO = ['commerce', 'ecommerce', 'construccion', 'agrimensura', 'prestamos', 'gerencia', 'booking'];
     private const PROPIOS = '/(^|\.)(leymaken\.com|smkgroup\.com\.do)$/';
