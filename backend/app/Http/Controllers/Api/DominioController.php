@@ -71,15 +71,25 @@ class DominioController extends Controller
         }
         $this->libre($host, $cliente->id, $suiteId);
 
-        // Nunca se reemplaza una dirección que ya use otra cosa (la web, el correo, otro Worker).
         $ocupado = collect($this->dominiosCf())->firstWhere('hostname', $host);
+        $destino = $this->destino($cliente, $suite);
+        $dns     = $ocupado ? [] : $this->cf('get', "/zones/{$zona['id']}/dns_records", ['name' => $host]);
+
+        // Ya conectada por otra vía: si ella misma dice que lleva a este sistema de este cliente, solo falta anotarla.
+        if ((($ocupado && $ocupado['service'] !== self::WORKER) || $dns) && $this->lleva($host, $destino)) {
+            $cliente->suites()->updateExistingPivot($suiteId, ['dominio' => $host, 'dominio_activo' => true]);
+            rescue(fn () => $this->sincronizar($cliente), null, false);
+
+            return $this->cliente($id);
+        }
+
+        // Nunca se reemplaza una dirección que ya use otra cosa (la web, el correo, otro Worker).
         if ($ocupado && $ocupado['service'] !== self::WORKER) {
             $this->parar("{$host} ya está conectado a otro Worker ({$ocupado['service']}). Si ya abre este sistema, guárdalo a mano.");
         }
-        if (! $ocupado && $this->cf('get', "/zones/{$zona['id']}/dns_records", ['name' => $host])) {
+        if ($dns) {
             $this->parar("{$host} ya existe en el DNS. Elige otro nombre o bórralo antes en Cloudflare.");
         }
-        $destino = $this->destino($cliente, $suite);
         if (! $this->abre("https://{$destino}/")) {
             $this->parar("{$destino} no abre todavía. Primero hay que publicar este sistema.");
         }
@@ -105,12 +115,7 @@ class DominioController extends Controller
         [$cliente, $suite] = $this->buscar($id, $suiteId);
         $host = $suite->pivot->dominio ?? $this->parar('Este sistema no tiene dominio.');
         if (! $suite->pivot->dominio_activo) {
-            $destino = $this->destino($cliente, $suite);
-            // Se pregunta directo a Cloudflare: el DNS del servidor puede recordar un rato que la dirección no existía.
-            $ip = gethostbyname($destino);
-            $curl = $ip !== $destino ? ['curl' => [CURLOPT_RESOLVE => ["{$host}:443:{$ip}"]]] : [];
-            $listo = rescue(fn () => Http::timeout(8)->withoutRedirecting()->withOptions($curl)
-                ->get("https://{$host}/.well-known/erp-acceso")->json('destino') === $destino, false, false);
+            $listo = $this->lleva($host, $this->destino($cliente, $suite));
             if ($listo) {
                 $cliente->suites()->updateExistingPivot($suiteId, ['dominio_activo' => true]);
                 rescue(fn () => $this->sincronizar($cliente));
@@ -200,6 +205,17 @@ class DominioController extends Controller
         if ($usado || DB::table('cliente_storefronts')->where('domain', $host)->exists()) {
             $this->parar('Ese dominio ya lo usa otro sistema, otro cliente o una página web.');
         }
+    }
+
+    /** La dirección contesta a qué sistema lleva. Es la única prueba de que es de este cliente: la pantalla de entrada es igual para todos. */
+    private function lleva(string $host, string $destino): bool
+    {
+        // Se pregunta directo a Cloudflare: el DNS del servidor puede recordar un rato que la dirección no existía.
+        $ip   = gethostbyname($destino);
+        $curl = $ip !== $destino ? ['curl' => [CURLOPT_RESOLVE => ["{$host}:443:{$ip}"]]] : [];
+
+        return rescue(fn () => Http::timeout(8)->withoutRedirecting()->withOptions($curl)
+            ->get("https://{$host}/.well-known/erp-acceso")->json('destino') === $destino, false, false);
     }
 
     private function abre(string $url): bool
