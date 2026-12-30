@@ -4,17 +4,18 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\ClienteStorefront;
+use App\Support\Cloudflare;
 use Illuminate\Support\Facades\Http;
 
 class CloudflareController extends Controller
 {
     public function pages()
     {
-        $token     = env('CF_API_TOKEN');
-        $accountId = env('CF_ACCOUNT_ID');
+        $token     = Cloudflare::token();
+        $accountId = Cloudflare::cuenta();
 
         if (! $token || ! $accountId) {
-            return response()->json(['error' => 'Cloudflare no configurado. Agrega CF_API_TOKEN y CF_ACCOUNT_ID al .env del backend.'], 503);
+            return response()->json(['error' => 'Falta la clave de Cloudflare en el servidor del Manager.'], 503);
         }
 
         $http = Http::withToken($token)->timeout(10);

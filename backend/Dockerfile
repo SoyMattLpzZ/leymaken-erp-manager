@@ -8,6 +8,7 @@ RUN composer create-project laravel/laravel . --prefer-dist --no-interaction --n
 # Copy our custom application files on top of the scaffold
 COPY app/Http/Controllers/ app/Http/Controllers/
 COPY app/Models/ app/Models/
+COPY app/Support/ app/Support/
 COPY database/migrations/ database/migrations/
 COPY routes/api.php routes/api.php
 COPY bootstrap/app.php bootstrap/app.php

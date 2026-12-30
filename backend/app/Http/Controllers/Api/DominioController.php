@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Models\Cliente;
 use App\Models\Suite;
+use App\Support\Cloudflare;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Exceptions\HttpResponseException;
 use Illuminate\Http\Request;
@@ -358,14 +359,14 @@ class DominioController extends Controller
 
     private function cuenta(): string
     {
-        return env('CF_ACCOUNT_ID') && env('CF_API_TOKEN') ? env('CF_ACCOUNT_ID')
+        return Cloudflare::cuenta() && Cloudflare::token() ? Cloudflare::cuenta()
             : $this->parar('Falta la clave de Cloudflare en el servidor del Manager.', 503);
     }
 
     private function cf(string $metodo, string $ruta, array|string $datos = [])
     {
         $this->cuenta();
-        $http = Http::withToken(env('CF_API_TOKEN'))->acceptJson()->timeout(20);
+        $http = Http::withToken(Cloudflare::token())->acceptJson()->timeout(20);
         try {
             $r = is_string($datos)
                 ? $http->withBody($datos, 'text/plain')->send(strtoupper($metodo), "https://api.cloudflare.com/client/v4{$ruta}")
@@ -452,7 +453,7 @@ class DominioController extends Controller
         }
         $ruta = 'https://api.cloudflare.com/client/v4/accounts/' . $this->cuenta() . "/workers/scripts/{$worker}";
         try {
-            $this->respuesta(Http::withToken(env('CF_API_TOKEN'))->acceptJson()->timeout(30)->asMultipart()
+            $this->respuesta(Http::withToken(Cloudflare::token())->acceptJson()->timeout(30)->asMultipart()
                 ->attach('worker.mjs', file_get_contents(app_path('Support/accesos-worker.mjs')), 'worker.mjs', ['Content-Type' => 'application/javascript+module'])
                 ->put($ruta, [['name' => 'metadata', 'contents' => json_encode([
                     'main_module' => 'worker.mjs', 'compatibility_date' => '2026-04-01',
@@ -475,7 +476,7 @@ class DominioController extends Controller
     private function leer(string $host): ?array
     {
         // El valor llega tal cual, sin el sobre de respuesta de Cloudflare
-        $r = rescue(fn () => Http::withToken(env('CF_API_TOKEN'))->timeout(20)->get('https://api.cloudflare.com/client/v4' . $this->clave($host)));
+        $r = rescue(fn () => Http::withToken(Cloudflare::token())->timeout(20)->get('https://api.cloudflare.com/client/v4' . $this->clave($host)));
         if (! $r || ! ($r->successful() || $r->status() === 404)) {
             $this->parar('Cloudflare no responde. Intenta de nuevo en un momento.', 502);
         }
