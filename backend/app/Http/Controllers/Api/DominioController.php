@@ -11,9 +11,10 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 
-/** Pestaña Dominio: entrar a cada sistema por el dominio del cliente, con el Worker común "erp-accesos" de Cloudflare. */
+/** Pestaña Dominio: entrar a cada sistema por el dominio del cliente, con un Worker de Cloudflare por cliente ("anigames-accesos"). */
 class DominioController extends Controller
 {
+    // Guarda la llave del almacén y sirve de reserva. Los de cada cliente llevan el mismo código (app/Support/accesos-worker.mjs).
     private const WORKER = 'erp-accesos';
     private const BASE   = 'leymaken.com';
     private const AGENTES     = 'agents.smkgroup.com.do';
@@ -48,7 +49,7 @@ class DominioController extends Controller
                 'dominio'  => $s->pivot->dominio,
                 'activo'   => (bool) $s->pivot->dominio_activo,
                 // Solo se desconecta de Cloudflare lo que conectó el Manager
-                'propio'   => ($servicios[$s->pivot->dominio] ?? null) === self::WORKER,
+                'propio'   => $falta === null && $this->nuestro($servicios[$s->pivot->dominio] ?? null),
             ])->values(),
         ]);
     }
@@ -119,7 +120,7 @@ class DominioController extends Controller
         $portal = $this->portal($request);
         $host   = $this->host($request);
         $en     = collect($this->dominiosCf())->firstWhere('hostname', $host);
-        if ($en && $en['service'] === self::WORKER) {
+        if ($en && $this->nuestro($en['service'])) {
             if ($this->quien($this->leer($host)) !== $this->identidad($portal)) {
                 $this->parar("{$host} no es de este portal.");
             }
@@ -184,7 +185,7 @@ class DominioController extends Controller
                 }
                 $en = null;
             }
-            if ($en && $en['service'] === self::WORKER) {
+            if ($en && $this->nuestro($en['service'])) {
                 $this->cf('delete', '/accounts/' . $this->cuenta() . '/workers/domains/' . $en['id']);
                 $this->olvidar($host);
             }
@@ -249,14 +250,14 @@ class DominioController extends Controller
         $dns     = $ocupado ? [] : $this->cf('get', "/zones/{$zona['id']}/dns_records", ['name' => $host]);
 
         // Ya conectada por otra vía: si ella misma dice que lleva a este sistema de este cliente, solo falta anotarla.
-        if ((($ocupado && $ocupado['service'] !== self::WORKER) || $dns) && $this->lleva($host, $identidad)) {
+        if ((($ocupado && ! $this->nuestro($ocupado['service'])) || $dns) && $this->lleva($host, $identidad)) {
             $guardar($host, true);
 
             return true;
         }
 
         // Nunca se reemplaza una dirección que ya use otra cosa (la web, el correo, otro Worker, otro sistema).
-        if ($ocupado && $ocupado['service'] !== self::WORKER) {
+        if ($ocupado && ! $this->nuestro($ocupado['service'])) {
             $this->parar("{$host} ya está conectado a otro Worker ({$ocupado['service']}). Si ya abre este sistema, guárdalo a mano.");
         }
         if ($ocupado && ! in_array($this->quien($this->leer($host)), [null, $identidad], true)) {
@@ -271,9 +272,10 @@ class DominioController extends Controller
 
         $guardar($host, false);
         try {
+            $worker = $this->trabajador($zona['name']);
             $this->apuntar($host, $valor);
             $this->cf('put', '/accounts/' . $this->cuenta() . '/workers/domains', [
-                'environment' => 'production', 'hostname' => $host, 'service' => self::WORKER, 'zone_id' => $zona['id'],
+                'environment' => 'production', 'hostname' => $host, 'service' => $worker, 'zone_id' => $zona['id'],
             ]);
         } catch (\Throwable $e) {
             $guardar(null, true);
@@ -343,7 +345,7 @@ class DominioController extends Controller
 
     private function sincronizar(Cliente $cliente): void
     {
-        $propios = collect($this->dominiosCf())->where('service', self::WORKER)->pluck('hostname')->all();
+        $propios = collect($this->dominiosCf())->filter(fn ($d) => $this->nuestro($d['service']))->pluck('hostname')->all();
         $enlaces = $this->enlaces($cliente);
         foreach ($cliente->suites()->get() as $s) {
             if (in_array($s->pivot->dominio, $propios, true)) {
@@ -371,6 +373,12 @@ class DominioController extends Controller
         } catch (ConnectionException) {
             $this->parar('Cloudflare no responde. Intenta de nuevo en un momento.', 502);
         }
+
+        return $this->respuesta($r);
+    }
+
+    private function respuesta($r)
+    {
         if (in_array($r->status(), [401, 403], true)) {
             $this->parar('La clave de Cloudflare no tiene permiso para esto. Necesita: Workers Scripts (editar), Workers KV Storage (editar), Zone (leer) y DNS (leer).', 503);
         }
@@ -407,15 +415,56 @@ class DominioController extends Controller
     private function almacen(): string
     {
         return once(function () {
-            $r = $this->cf('get', '/accounts/' . $this->cuenta() . '/workers/scripts') ?? [];
-            if (! collect($r)->contains('id', self::WORKER)) {
+            if (! in_array(self::WORKER, $this->workers(), true)) {
                 $this->parar('Falta publicar en Cloudflare el Worker "' . self::WORKER . '".', 503);
             }
-            $b = $this->cf('get', '/accounts/' . $this->cuenta() . '/workers/scripts/' . self::WORKER . '/settings')['bindings'] ?? [];
 
-            return collect($b)->firstWhere('name', 'ACCESOS')['namespace_id']
-                ?? $this->parar('El Worker "' . self::WORKER . '" no tiene su almacén ACCESOS.', 503);
+            return $this->llave(self::WORKER) ?? $this->parar('El Worker "' . self::WORKER . '" no tiene su almacén ACCESOS.', 503);
         });
+    }
+
+    private function workers(): array
+    {
+        return once(fn () => array_column($this->cf('get', '/accounts/' . $this->cuenta() . '/workers/scripts') ?? [], 'id'));
+    }
+
+    /** Almacén ACCESOS que usa un Worker, o null si no usa ninguno. */
+    private function llave(string $worker): ?string
+    {
+        return once(fn () => collect($this->cf('get', '/accounts/' . $this->cuenta() . "/workers/scripts/{$worker}/settings")['bindings'] ?? [])
+            ->firstWhere('name', 'ACCESOS')['namespace_id'] ?? null);
+    }
+
+    /** Un Worker de accesos del Manager: se llama así y lee el mismo almacén. "licorlab-accesos", hecho a mano, no lo es. */
+    private function nuestro(?string $worker): bool
+    {
+        return $worker === self::WORKER
+            || ($worker && str_ends_with($worker, '-accesos') && $this->llave($worker) === $this->almacen());
+    }
+
+    /** El Worker del cliente, por su dominio: anigames.com.do => anigames-accesos. Si no existe, lo crea. */
+    private function trabajador(string $zona): string
+    {
+        $worker = substr(preg_replace('/[^a-z0-9-]/', '-', strtok($zona, '.')), 0, 50) . '-accesos';
+        if (in_array($worker, $this->workers(), true)) {
+            // Uno con ese nombre que no es del Manager no se toca: se usa el de reserva.
+            return $this->nuestro($worker) ? $worker : self::WORKER;
+        }
+        $ruta = 'https://api.cloudflare.com/client/v4/accounts/' . $this->cuenta() . "/workers/scripts/{$worker}";
+        try {
+            $this->respuesta(Http::withToken(env('CF_API_TOKEN'))->acceptJson()->timeout(30)->asMultipart()
+                ->attach('worker.mjs', file_get_contents(app_path('Support/accesos-worker.mjs')), 'worker.mjs', ['Content-Type' => 'application/javascript+module'])
+                ->put($ruta, [['name' => 'metadata', 'contents' => json_encode([
+                    'main_module' => 'worker.mjs', 'compatibility_date' => '2026-04-01',
+                    'bindings' => [['type' => 'kv_namespace', 'name' => 'ACCESOS', 'namespace_id' => $this->almacen()]],
+                ]), 'headers' => ['Content-Type' => 'application/json']]]));
+        } catch (ConnectionException) {
+            $this->parar('Cloudflare no responde. Intenta de nuevo en un momento.', 502);
+        }
+        // Solo atiende por el dominio del cliente, no por workers.dev
+        rescue(fn () => $this->cf('post', '/accounts/' . $this->cuenta() . "/workers/scripts/{$worker}/subdomain", ['enabled' => false, 'previews_enabled' => false]), null, false);
+
+        return $worker;
     }
 
     private function apuntar(string $host, array $valor): void
