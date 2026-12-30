@@ -2,6 +2,8 @@
 
 namespace App\Support;
 
+use Illuminate\Http\Client\Pool;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
@@ -63,6 +65,46 @@ class Cloudflare
         });
 
         return [];
+    }
+
+    /**
+     * Dominios que sirve cada Worker por rutas de zona (así están anigames.com.do y otros): [worker => [dominios]].
+     * Solo rutas que cubren el dominio entero (dominio/*). Si Cloudflare falla, devuelve [] y todo sigue igual.
+     */
+    public static function dominiosPorRuta(): array
+    {
+        $token = self::token();
+        if (! $token) {
+            return [];
+        }
+
+        return rescue(function () use ($token) {
+            if ($listo = Cache::get('cf_dominios_por_ruta')) {
+                return $listo;
+            }
+            $zonas = Http::withToken($token)->acceptJson()->timeout(10)->get(self::API . '/zones?per_page=50&status=active')->json('result') ?? [];
+            $resp  = Http::pool(fn (Pool $p) => array_map(
+                fn ($z) => $p->as($z['id'])->withToken($token)->acceptJson()->timeout(10)->get(self::API . "/zones/{$z['id']}/workers/routes"), $zonas));
+            $mapa = [];
+            foreach ($resp as $r) {
+                foreach (($r instanceof \Illuminate\Http\Client\Response ? $r->json('result') : null) ?? [] as $ruta) {
+                    if (! empty($ruta['script']) && preg_match('#^(?:https?://)?([a-z0-9.-]+)/\*$#i', $ruta['pattern'] ?? '', $m)) {
+                        $mapa[$ruta['script']][] = strtolower($m[1]);
+                    }
+                }
+            }
+            // El dominio limpio va primero y su «www» no se repite
+            foreach ($mapa as &$d) {
+                $d = array_values(array_filter(array_unique($d), fn ($h) => ! (str_starts_with($h, 'www.') && in_array(substr($h, 4), $d, true))));
+                usort($d, fn ($a, $b) => strlen($a) <=> strlen($b));
+            }
+            unset($d);
+            if ($mapa) {
+                Cache::put('cf_dominios_por_ruta', $mapa, 300);
+            }
+
+            return $mapa;
+        }, [], false);
     }
 
     private static function leer(string $clave): ?string

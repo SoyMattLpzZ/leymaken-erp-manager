@@ -37,6 +37,10 @@ class CloudflareController extends Controller
             }
         }
 
+        foreach (Cloudflare::dominiosPorRuta() as $svc => $hosts) {
+            $domainMap[$svc] = array_values(array_unique(array_merge($domainMap[$svc] ?? [], $hosts)));
+        }
+
         $assigned = ClienteStorefront::whereNotNull('cf_project_name')
             ->with('cliente:id,nombre')
             ->get()
