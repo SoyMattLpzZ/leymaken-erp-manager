@@ -1,3 +1,4 @@
+﻿import os
 #!/usr/bin/env python3
 """Deploy leymaken-erp-manager to production VPS."""
 import paramiko, base64, os, time, json, sys
@@ -12,7 +13,7 @@ REPO_URL = 'https://github.com/MattLpzZ/leymaken-erp-manager.git'
 DEPLOY_DIR = '/opt/erp-manager'
 
 # Generate secrets (new random values each deploy)
-APP_KEY  = 'base64:' + base64.b64encode(os.urandom(32)).decode()
+APP_KEY = os.environ.get("APP_KEY", "")  # sanitized
 DB_PASS  = base64.b64encode(os.urandom(16)).decode().replace('=','')[:20]
 ADM_PASS = base64.b64encode(os.urandom(12)).decode().replace('=','')[:16]
 
@@ -32,12 +33,12 @@ def connect():
     print(f"[OK] SSH connected to {HOST}")
     return client
 
-# ─────────────────────────────────────────────────────────
+# â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 print("\n=== ERP Manager - Production Deploy ===")
 
 ssh = connect()
 
-# ── 1. Info del entorno ───────────────────────────────────
+# â”€â”€ 1. Info del entorno â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 print("\n[1/6] Checking VPS environment...")
 out, _ = ssh_run(ssh, "docker network ls --format '{{.Name}}' | sort")
 networks = out.splitlines()
@@ -47,7 +48,7 @@ out, _ = ssh_run(ssh, "docker ps --format '{{.Names}}' | grep '^leymaken_mysql$'
 mysql_container = out.strip() if out.strip() else 'leymaken_mysql'
 print(f"  MySQL container: {mysql_container}")
 
-# ── 2. Cloudflare DNS ─────────────────────────────────────
+# â”€â”€ 2. Cloudflare DNS â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 print("\n[2/6] Setting up Cloudflare DNS...")
 out, _ = ssh_run(ssh, f"docker exec {mysql_container} mysql -u root -e \"SELECT value FROM leymaken_hub.hub_settings WHERE \\`key\\`='CLOUDFLARE_TOKEN'\\G\" 2>/dev/null | grep value | awk '{{print $2}}'", check=False)
 cf_token = out.strip()
@@ -75,10 +76,10 @@ if cf_token:
     except Exception as e:
         print(f"  Could not parse CF response: {e}")
 else:
-    print("  Could not get CF token from DB — set DNS manually in Cloudflare:")
+    print("  Could not get CF token from DB â€” set DNS manually in Cloudflare:")
     print(f"  A  erp-manager  {VPS_IP}  proxy=ON")
 
-# ── 3. MySQL DB ───────────────────────────────────────────
+# â”€â”€ 3. MySQL DB â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 print("\n[3/6] Creating MySQL database...")
 db_pass = DB_PASS
 out, err = ssh_run(ssh, f"docker exec {mysql_container} mysql -u root -e \"SELECT 1\" 2>&1", check=False)
@@ -99,11 +100,11 @@ for cmd in cmds:
     ssh_run(ssh, f"{mysql_prefix} -e \"{cmd}\" 2>&1", check=False)
 print(f"  [OK] Database leymaken_erp_manager ready (user: erp_manager / {db_pass})")
 
-# ── 4. Clone repo ─────────────────────────────────────────
+# â”€â”€ 4. Clone repo â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 print("\n[4/6] Cloning repo...")
 out, err = ssh_run(ssh, f"rm -rf {DEPLOY_DIR} && git clone {REPO_URL} {DEPLOY_DIR} 2>&1 && echo CLONE_OK", check=False)
 if 'CLONE_OK' not in out and 'CLONE_OK' not in err:
-    # Repo may be private — try with hub API GITHUB_TOKEN
+    # Repo may be private â€” try with hub API GITHUB_TOKEN
     out2, _ = ssh_run(ssh, "docker exec $(docker ps --filter name=hub_api -q --latest) sh -c \"grep ^GITHUB_TOKEN /var/www/html/.env | head -1\" 2>/dev/null", check=False)
     gh_token = out2.replace('GITHUB_TOKEN=','').strip()
     if gh_token:
@@ -114,7 +115,7 @@ if 'CLONE_OK' not in out and 'CLONE_OK' not in err:
         print(f"  [FAIL] Clone failed and no GITHUB_TOKEN found: {err[:200]}"); sys.exit(1)
 print("  [OK] Repo cloned")
 
-# ── 5. Build y levantar ───────────────────────────────────
+# â”€â”€ 5. Build y levantar â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 print("\n[5/6] Building and starting containers (3-5 min)...")
 
 # Encontrar red correcta del MySQL
@@ -148,7 +149,7 @@ print(f"  {(out or err)[-600:]}")
 print("  Waiting for backend to initialize (~30s)...")
 time.sleep(35)
 
-# ── 6. Verificar y admin ──────────────────────────────────
+# â”€â”€ 6. Verificar y admin â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 print("\n[6/6] Verification and admin user...")
 
 out, _ = ssh_run(ssh, "docker ps --filter name=erp_manager --format 'table {{.Names}}\\t{{.Status}}'", check=False)
@@ -164,7 +165,7 @@ if 'created' in (out+err).lower() or 'User' in (out+err):
 else:
     print(f"  Admin: {out or err}")
 
-# ── Nginx proxy ───────────────────────────────────────────
+# â”€â”€ Nginx proxy â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 # Escribir config nginx para que el dominio apunte al container
 nginx_conf = f"""server {{
     listen 80;
